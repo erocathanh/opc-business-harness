@@ -1,0 +1,416 @@
+#!/bin/bash
+# scripts/test_hooks.sh — Bộ kiểm tra tự động 8 hook an toàn của opc-business-harness
+set -u
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHON="/usr/bin/python3"
+if [ ! -x "$PYTHON" ]; then
+    PYTHON="python3"
+fi
+
+TOTAL=0
+PASSED=0
+FAILED=0
+
+# Dựng hộp cát thử nghiệm trong logs/test-sandbox
+SANDBOX="$REPO_ROOT/logs/test-sandbox"
+rm -rf "$SANDBOX"
+mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA"
+mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM"
+mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-VAO/tin-nhan-khach"
+mkdir -p "$SANDBOX/CAC-DU-AN/DU-AN-MAU-SU-THAT/DANG-LAM"
+mkdir -p "$SANDBOX/CAC-DU-AN/DU-AN-MAU-SU-THAT-2/DANG-LAM"
+mkdir -p "$SANDBOX/tai-lieu/DAU-VAO"
+mkdir -p "$SANDBOX/fixtures"
+mkdir -p "$SANDBOX/tools/inbox-reader"
+mkdir -p "$SANDBOX/.claude/skills/opc-wiki-source-of-truth"
+cp -Rp "$REPO_ROOT/.claude/skills/opc-wiki-source-of-truth/references" "$SANDBOX/.claude/skills/opc-wiki-source-of-truth/"
+
+echo "chot" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/da-chot_final.md"
+echo "chot" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/su-that-van-hanh_final.md"
+echo "nhap" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/su-that-van-hanh_v01_20260930.md"
+echo "nhap" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/a.md"
+echo "mau" > "$SANDBOX/CAC-DU-AN/DU-AN-MAU-SU-THAT/DANG-LAM/a.md"
+echo "raw" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-VAO/a.md"
+echo "# Nhật ký dự án" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/nhat-ky.md"
+echo "token123" > "$SANDBOX/fixtures/meta-page-token"
+echo "salt123" > "$SANDBOX/fixtures/hash-salt"
+
+# Dựng symlinks phục vụ các ca thử nghiệm fixture
+mkdir -p "$SANDBOX/DANG-LAM"
+ln -sf "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/da-chot_final.md" "$SANDBOX/DANG-LAM/lien-ket-chot.md"
+ln -sf "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-VAO" "$SANDBOX/DANG-LAM/raw-link"
+
+export CLAUDE_PROJECT_DIR="$SANDBOX"
+
+record_pass() {
+    local name="$1"
+    TOTAL=$((TOTAL + 1))
+    PASSED=$((PASSED + 1))
+    echo "  [PASS] $name"
+}
+
+record_fail() {
+    local name="$1"
+    local reason="$2"
+    TOTAL=$((TOTAL + 1))
+    FAILED=$((FAILED + 1))
+    echo "  [FAIL] $name: $reason"
+}
+
+run_hook_test() {
+    local hook_script="$1"
+    local hook_name="$2"
+    local test_file="$3"
+    local filename="$(basename "$test_file")"
+
+    # Đọc input
+    local input_data
+    input_data="$(cat "$test_file")"
+
+    # Xử lý mở rộng chìa ghép động lúc chạy nếu có placeholder
+    if [[ "$input_data" == *"<KEY:"* ]]; then
+        input_data="$(echo "$input_data" | "$PYTHON" -c '
+import sys, re
+s = sys.stdin.read()
+s = re.sub(r"<KEY:([^:]+):(\d+)>", lambda m: m.group(1) + "a" * int(m.group(2)), s)
+sys.stdout.write(s)
+')"
+    fi
+
+    # Xử lý ca đặc biệt H114: kiểm tra nhat-ky đọc lỗi I/O
+    local is_h114=0
+    if [[ "$filename" == *"H114"* ]]; then
+        is_h114=1
+        chmod 000 "$SANDBOX/CAC-DU-AN/THU-SU-THAT/nhat-ky.md" 2>/dev/null || true
+    fi
+
+    local stdout_file stderr_file
+    stdout_file="$(mktemp)"
+    stderr_file="$(mktemp)"
+
+    # Chạy hook bằng lệnh chuẩn như trong settings.json có || exit 2
+    local hook_cmd
+    if [ "$hook_name" == "remind_cross_check" ]; then
+        hook_cmd="\"$PYTHON\" \"$hook_script\""
+    else
+        hook_cmd="\"$PYTHON\" \"$hook_script\" || exit 2"
+    fi
+
+    ( cd "$SANDBOX" && echo "$input_data" | /bin/bash -c "$hook_cmd" >"$stdout_file" 2>"$stderr_file" )
+    local exit_code=$?
+
+    if [ "$is_h114" -eq 1 ]; then
+        chmod 0644 "$SANDBOX/CAC-DU-AN/THU-SU-THAT/nhat-ky.md" 2>/dev/null || true
+    fi
+
+    local out_content err_content
+    out_content="$(cat "$stdout_file")"
+    err_content="$(cat "$stderr_file")"
+    rm -f "$stdout_file" "$stderr_file"
+
+    if [[ "$filename" == block-* || "$filename" == "broken-input.txt" ]]; then
+        if [ "$exit_code" -eq 2 ]; then
+            if [[ "$err_content" == "[opc-harness:$hook_name]"* ]]; then
+                record_pass "$hook_name / $filename (chặn đúng mã 2 và đúng tiền tố stderr)"
+            else
+                record_fail "$hook_name / $filename" "Mã 2 nhưng stderr không bắt đầu bằng [opc-harness:$hook_name]: $err_content"
+            fi
+        else
+            record_fail "$hook_name / $filename" "Kỳ vọng chặn mã 2, nhưng nhận mã $exit_code"
+        fi
+    elif [[ "$filename" == allow-* ]]; then
+        if [ "$exit_code" -eq 0 ]; then
+            if [ -z "$out_content" ]; then
+                record_pass "$hook_name / $filename (cho qua mã 0, stdout rỗng)"
+            else
+                record_fail "$hook_name / $filename" "Mã 0 nhưng stdout không rỗng: $out_content"
+            fi
+        else
+            record_fail "$hook_name / $filename" "Kỳ vọng cho qua mã 0, nhưng nhận mã $exit_code. Stderr: $err_content"
+        fi
+    elif [[ "$filename" == ask-* ]]; then
+        if [ "$exit_code" -eq 0 ]; then
+            if [[ "$out_content" == *"\"permissionDecision\": \"ask\""* || "$out_content" == *"\"permissionDecision\":\"ask\""* ]]; then
+                record_pass "$hook_name / $filename (hỏi duyệt đúng cấu trúc)"
+            else
+                record_fail "$hook_name / $filename" "Mã 0 nhưng không chứa permissionDecision ask: $out_content"
+            fi
+        else
+            record_fail "$hook_name / $filename" "Kỳ vọng mã 0, nhưng nhận mã $exit_code"
+        fi
+    elif [[ "$filename" == remind-* ]]; then
+        if [ "$exit_code" -eq 0 ]; then
+            if [[ "$out_content" == *"Ba chi tiết đã lược bỏ"* || "$out_content" == *"Nhắc nhở"* ]]; then
+                record_pass "$hook_name / $filename (nhắc nhở đúng nội dung)"
+            else
+                record_fail "$hook_name / $filename" "Mã 0 nhưng stdout thiếu nhắc nhở 'Ba chi tiết đã lược bỏ': $out_content"
+            fi
+        else
+            record_fail "$hook_name / $filename" "Kỳ vọng mã 0, nhưng nhận mã $exit_code"
+        fi
+    fi
+}
+
+echo "=== BẮT ĐẦU KIỂM TRA 8 HOOK AN TOÀN ==="
+
+HOOKS=(
+    "block_mass_delete"
+    "block_secret_leak"
+    "block_external_scan"
+    "protect_final_outputs"
+    "guard_customer_pii"
+    "guard_bulk_send"
+    "lock_raw_inputs"
+    "remind_cross_check"
+)
+
+for hook in "${HOOKS[@]}"; do
+    echo "--- Kiểm tra hook: $hook ---"
+    hook_script="$REPO_ROOT/.claude/hooks/${hook}.py"
+    test_dir="$REPO_ROOT/tests/hooks/$hook"
+
+    if [ ! -f "$hook_script" ]; then
+        record_fail "$hook" "Không tìm thấy tệp mã nguồn $hook_script"
+        continue
+    fi
+
+    # 1. Kiểm tra các tệp test trong thư mục
+    if [ -d "$test_dir" ]; then
+        for tf in "$test_dir"/*; do
+            [ -e "$tf" ] || continue
+            run_hook_test "$hook_script" "$hook" "$tf"
+        done
+    fi
+
+    # 2. Với hook 1-7: kiểm tra stdin rỗng và JSON thiếu tool_input (đều phải chặn mã 2 và đúng tiền tố)
+    if [ "$hook" != "remind_cross_check" ]; then
+        # Stdin rỗng
+        err_out="$(echo "" | ( cd "$SANDBOX" && /bin/bash -c "\"$PYTHON\" \"$hook_script\" || exit 2" 2>&1 ))"
+        code=$?
+        if [ "$code" -eq 2 ] && [[ "$err_out" == "[opc-harness:$hook]"* ]]; then
+            record_pass "$hook / stdin rỗng (chặn mã 2 và đúng tiền tố stderr)"
+        else
+            record_fail "$hook / stdin rỗng" "Kỳ vọng chặn mã 2 và prefix [opc-harness:$hook], nhận mã $code, stderr: $err_out"
+        fi
+
+        # JSON thiếu tool_input
+        err_out="$(echo '{"tool_name":"Bash"}' | ( cd "$SANDBOX" && /bin/bash -c "\"$PYTHON\" \"$hook_script\" || exit 2" 2>&1 ))"
+        code=$?
+        if [ "$code" -eq 2 ] && [[ "$err_out" == "[opc-harness:$hook]"* ]]; then
+            record_pass "$hook / thiếu tool_input (chặn mã 2 và đúng tiền tố stderr)"
+        else
+            record_fail "$hook / thiếu tool_input" "Kỳ vọng chặn mã 2 và prefix [opc-harness:$hook], nhận mã $code, stderr: $err_out"
+        fi
+    fi
+done
+
+# 3. Phép thử động cho Hook 2: Ghép chuỗi secret lúc chạy (không lưu token trong repo)
+echo "--- Kiểm tra động: hook 2 chặn secret ghép lúc chạy ---"
+P1="sk-"
+P2="ant-"
+P3="api03-verylongsecretkeyexample1234567890abcdef"
+DYNAMIC_TOKEN="${P1}${P2}${P3}"
+
+dyn_json="$(mktemp)"
+cat << EOF > "$dyn_json"
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "test_leak.txt",
+    "content": "Secret API: $DYNAMIC_TOKEN"
+  }
+}
+EOF
+
+( cd "$SANDBOX" && /bin/bash -c "\"$PYTHON\" \"$REPO_ROOT/.claude/hooks/block_secret_leak.py\" || exit 2" < "$dyn_json" >/dev/null 2>/dev/null )
+code=$?
+rm -f "$dyn_json"
+
+if [ "$code" -eq 2 ]; then
+    record_pass "block_secret_leak / chuỗi token ghép động (chặn mã 2)"
+else
+    record_fail "block_secret_leak / chuỗi token ghép động" "Kỳ vọng chặn mã 2, nhận mã $code"
+fi
+
+# 4. Phép thử đối chiếu song song: Hook 5 vs mask_pii.py --check
+echo "--- Kiểm tra song song: Hook 5 và mask_pii.py --check ---"
+pii_test_dir="$(mktemp -d)"
+echo "Khách gọi 0912.345.678 phản ánh" > "$pii_test_dir/co_pii.txt"
+echo "Báo cáo sạch [SĐT-ĐÃ-ẨN]" > "$pii_test_dir/sach_pii.txt"
+
+# Ca có PII
+"$PYTHON" "$REPO_ROOT/.claude/skills/opc-wiki-source-of-truth/references/mask_pii.py" --check "$pii_test_dir/co_pii.txt" >/dev/null 2>&1
+mask_code_pii=$?
+
+pii_hook_json="$(mktemp)"
+cat << 'EOF' > "$pii_hook_json"
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/test_pii.txt",
+    "content": "Khách gọi 0912.345.678 phản ánh"
+  }
+}
+EOF
+( cd "$SANDBOX" && /bin/bash -c "\"$PYTHON\" \"$REPO_ROOT/.claude/hooks/guard_customer_pii.py\" || exit 2" < "$pii_hook_json" >/dev/null 2>/dev/null )
+hook_code_pii=$?
+rm -f "$pii_hook_json"
+
+if [ "$mask_code_pii" -eq 1 ] && [ "$hook_code_pii" -eq 2 ]; then
+    record_pass "Đối chiếu PII (cả mask_pii --check phát hiện mã 1 và hook 5 chặn mã 2)"
+else
+    record_fail "Đối chiếu PII" "mask_pii=$mask_code_pii (cần 1), hook5=$hook_code_pii (cần 2)"
+fi
+
+# Ca sạch PII
+"$PYTHON" "$REPO_ROOT/.claude/skills/opc-wiki-source-of-truth/references/mask_pii.py" --check "$pii_test_dir/sach_pii.txt" >/dev/null 2>&1
+mask_code_clean=$?
+
+clean_hook_json="$(mktemp)"
+cat << 'EOF' > "$clean_hook_json"
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/test_clean.txt",
+    "content": "Báo cáo sạch [SĐT-ĐÃ-ẨN]"
+  }
+}
+EOF
+( cd "$SANDBOX" && /bin/bash -c "\"$PYTHON\" \"$REPO_ROOT/.claude/hooks/guard_customer_pii.py\" || exit 2" < "$clean_hook_json" >/dev/null 2>/dev/null )
+hook_code_clean=$?
+rm -f "$clean_hook_json"
+rm -rf "$pii_test_dir"
+
+if [ "$mask_code_clean" -eq 0 ] && [ "$hook_code_clean" -eq 0 ]; then
+    record_pass "Đối chiếu SẠCH (cả mask_pii --check đạt mã 0 và hook 5 cho qua mã 0)"
+else
+    record_fail "Đối chiếu SẠCH" "mask_pii=$mask_code_clean (cần 0), hook5=$hook_code_clean (cần 0)"
+fi
+
+# 5. Phép thử động cho Hook 5: Thiếu pii_patterns.py phải in stderr và chặn mã 2
+echo "--- Kiểm tra động: hook 5 khi thiếu pii_patterns.py ---"
+missing_err="$(echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | CLAUDE_PROJECT_DIR=/tmp/missing_pii_project /bin/bash -c "\"$PYTHON\" \"$REPO_ROOT/.claude/hooks/guard_customer_pii.py\" || exit 2" 2>&1)"
+missing_code=$?
+if [ "$missing_code" -eq 2 ] && [[ "$missing_err" == *"[opc-harness:guard_customer_pii] thiếu pii_patterns.py, chặn cho chắc"* ]]; then
+    record_pass "guard_customer_pii / thiếu pii_patterns.py (chặn đúng mã 2 và in stderr)"
+else
+    record_fail "guard_customer_pii / thiếu pii_patterns.py" "Mã $missing_code (cần 2), stderr: $missing_err"
+fi
+
+# 6. Phép kiểm cấu trúc .claude/settings.json chi tiết từng cặp matcher ↔ script
+echo "--- Kiểm tra cấu trúc: .claude/settings.json theo từng cặp matcher ↔ script ---"
+struct_check="$("$PYTHON" -c "
+import json, sys
+
+def validate_detailed(data):
+    expected_pre = [
+        ('Bash', 'block_mass_delete.py'),
+        ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'block_secret_leak.py'),
+        ('Bash|Read|Grep|Glob', 'block_external_scan.py'),
+        ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'protect_final_outputs.py'),
+        ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'guard_customer_pii.py'),
+        ('Bash|mcp__.*', 'guard_bulk_send.py'),
+        ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'lock_raw_inputs.py')
+    ]
+
+    hooks = data.get('hooks', {})
+    pre_hooks = hooks.get('PreToolUse', [])
+    if len(pre_hooks) != len(expected_pre):
+        return False, f'Số lượng PreToolUse ({len(pre_hooks)}) != {len(expected_pre)}'
+
+    for idx, (exp_matcher, exp_script) in enumerate(expected_pre):
+        entry = pre_hooks[idx]
+        if entry.get('matcher') != exp_matcher:
+            return False, f'PreToolUse[{idx}] matcher {entry.get(\"matcher\")} != {exp_matcher}'
+        h_list = entry.get('hooks', [])
+        if not h_list or h_list[0].get('type') != 'command':
+            return False, f'PreToolUse[{idx}] thiếu type=command'
+        cmd = h_list[0].get('command', '')
+        if exp_script not in cmd or '|| exit 2' not in cmd:
+            return False, f'PreToolUse[{idx}] command không chứa {exp_script} hoặc || exit 2'
+
+    post_hooks = hooks.get('PostToolUse', [])
+    if len(post_hooks) != 1:
+        return False, f'Số lượng PostToolUse ({len(post_hooks)}) != 1'
+    post_entry = post_hooks[0]
+    if post_entry.get('matcher') != 'Edit|Write|MultiEdit':
+        return False, 'PostToolUse[0] matcher sai'
+    post_cmd = post_entry.get('hooks', [{}])[0].get('command', '')
+    if 'remind_cross_check.py' not in post_cmd:
+        return False, 'PostToolUse[0] command thiếu remind_cross_check.py'
+
+    return True, 'OK'
+
+with open('$REPO_ROOT/.claude/settings.json') as f:
+    d = json.load(f)
+
+ok, msg = validate_detailed(d)
+if not ok:
+    print(f'FAIL: {msg}')
+    sys.exit(1)
+print('PASS')
+")"
+
+if [ "$struct_check" == "PASS" ]; then
+    record_pass "Cấu trúc .claude/settings.json (chi tiết từng cặp matcher ↔ hook script và || exit 2)"
+else
+    record_fail "Cấu trúc .claude/settings.json" "$struct_check"
+fi
+
+# 7. Đối chứng âm cấu trúc .claude/settings.json: Một bản cấu trúc cũ phẳng hoặc sai matcher phải bị phát hiện sai
+echo "--- Đối chứng âm cấu trúc .claude/settings.json ---"
+neg_struct_check="$("$PYTHON" -c "
+import json, sys
+
+def validate(data):
+    hooks = data.get('hooks', {})
+    for sec in ('PreToolUse', 'PostToolUse'):
+        items = hooks.get(sec, [])
+        if not items or not isinstance(items, list):
+            return False
+        for it in items:
+            if 'matcher' not in it or 'hooks' not in it or not isinstance(it['hooks'], list):
+                return False
+            for h in it['hooks']:
+                if h.get('type') != 'command' or 'command' not in h:
+                    return False
+    return True
+
+old_bad_settings = {
+    'hooks': {
+        'PreToolUse': [{'matcher': 'Bash', 'command': 'python3 hook.py'}],
+        'PostToolUse': [{'matcher': 'Edit', 'command': 'python3 hook.py'}]
+    }
+}
+
+if not validate(old_bad_settings):
+    print('PASS_DETECTED_INVALID')
+else:
+    print('FAIL_ACCEPTED_INVALID')
+")"
+
+if [ "$neg_struct_check" == "PASS_DETECTED_INVALID" ]; then
+    record_pass "Đối chứng âm cấu trúc .claude/settings.json (bản cũ không có mảng hooks bị phát hiện sai)"
+else
+    record_fail "Đối chứng âm cấu trúc .claude/settings.json" "Không phát hiện được bản cấu trúc cũ bị sai"
+fi
+
+# Dọn dẹp sandbox
+rm -rf "$SANDBOX"
+
+echo "========================================="
+echo "TOTAL $TOTAL"
+echo "PASSED $PASSED"
+echo "FAILED $FAILED"
+
+if [ "$TOTAL" -gt 0 ] && [ "$FAILED" -eq 0 ]; then
+    echo "RESULT PASS"
+    exit 0
+else
+    echo "RESULT FAIL"
+    exit 1
+fi

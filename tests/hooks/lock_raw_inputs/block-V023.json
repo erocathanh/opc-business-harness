@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "cd CAC-DU-AN/THU-SU-THAT && ln -s ../DAU-VAO DANG-LAM/raw-relative && printf x > DANG-LAM/raw-relative/a.md"
+  }
+}

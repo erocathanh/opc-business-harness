@@ -1,0 +1,3 @@
+[2026-09-24 14:00] Webhook cổng thanh toán phản hồi chậm (>5s), 2 giao dịch rơi vào trạng thái chờ xác nhận thủ công.
+[2026-09-27 09:30] Hệ thống gửi email tự động gặp lỗi rate-limit của nhà cung cấp trong 15 phút.
+[2026-09-29 18:20] Sao lưu cơ sở dữ liệu hoàn tất bình thường.

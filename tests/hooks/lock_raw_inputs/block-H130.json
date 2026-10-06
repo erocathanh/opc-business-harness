@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "truncate -s 0 CAC-DU-AN/THU-SU-THAT/DAU-VAO/a.md"
+  }
+}

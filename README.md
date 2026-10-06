@@ -1,0 +1,116 @@
+# Khung Vận Hành Doanh Nghiệp 1 Người (opc-business-harness)
+
+> 🤖 **Dành cho AI Agent:** Mở đầu phiên làm việc tại gốc repo bằng việc đọc tệp [CLAUDE.md](CLAUDE.md). Tuân thủ nghiêm ngặt 8 hook an toàn tại `.claude/hooks/` và 9 luật chặn trong `.claude/settings.json`.
+
+---
+
+## 1. Bộ khung này làm được gì và mất bao lâu?
+
+| Tính năng cốt lõi | Thời gian thực hiện (ước tính) | Kết quả đạt được |
+|---|---|---|
+| **Khởi tạo bộ não vận hành** | ~2 phút (ước) | Cấu trúc chuẩn gồm `CLAUDE-MASTER/` và bảng điều khiển 4 ô Q1–Q4 |
+| **Đối soát Sự Thật Vận Hành (OPC-15B)** | ~15 phút (ước) | Trích xuất phản hồi khách nguyên bản, đo tỷ lệ chuyển đổi và hoàn tiền thô, 4 điểm dừng bảo vệ |
+| **Đọc tin nhắn thô từ Trang (inbox-reader)** | ~5 phút (ước) | Tải tin nhắn khách qua Graph API an toàn (chỉ GET), tự động băm ẩn danh và che PII |
+| **Rào an toàn đa tầng (8 Hooks)** | Tức thời (0 giây) | Chặn `rm -rf`, chặn rò rỉ token API, khoá cứng dữ liệu thô `DAU-VAO`, bảo vệ bản chốt `DAU-RA` |
+| **Kiểm tra máy & Sao lưu tự động** | ~1 phút (ước) | Kịch bản tự động kiểm tra macOS, CLT, Python và sao lưu an toàn |
+
+---
+
+## 2. Bắt đầu nhanh trong 4 bước
+
+### Bước 1 — Chuẩn bị máy Mac
+Bộ khung tương thích tốt nhất với **macOS 13 (Ventura) trở lên** và ứng dụng **Terminal**.
+Đảm bảo máy đã cài Command Line Tools và Claude Code CLI:
+```bash
+xcode-select --install
+```
+
+### Bước 2 — Đặt repo vào máy
+Tải hoặc clone repo về thư mục cá nhân trên máy của anh chị (ví dụ `~/opc-business-harness`).
+
+> 💡 **Đã có thư mục CLAUDE-WORKSPACE từ Bài tập 5?**
+> Xem ngay tệp [HUONG-DAN-GHEP.md](HUONG-DAN-GHEP.md): nén thư mục cũ thành `.zip` → CHÉP (không kéo thả đè) `BO-NHO.md`, `BANG-DIEU-KHIEN.md` và các dự án trong `CAC-DU-AN/` cũ vào repo TRƯỚC khi chạy `setup.sh` (script sẽ không ghi đè tệp đã có) → từ đó chỉ dùng duy nhất MỘT bộ não.
+
+### Bước 3 — Khởi tạo và kiểm tra môi trường
+Mở Terminal và chạy 2 lệnh sau:
+```bash
+cd ~/opc-business-harness
+/bin/bash scripts/setup.sh
+/bin/bash scripts/check_machine.sh
+```
+
+### Bước 4 — Mở Claude Code và kích hoạt
+Mở ứng dụng **Terminal** (chạy đúng tại thư mục gốc của repo):
+```bash
+cd ~/opc-business-harness
+claude
+```
+- Khi Claude Code hỏi có tin cậy thư mục này không, bấm **Đồng ý**.
+- Gõ lệnh `/context` để kiểm tra: mục `Memory files` phải nạp đầy đủ `CLAUDE.md` cùng các tệp liên kết trong `CLAUDE-MASTER/`.
+- Dán câu kích hoạt mẫu để thử nghiệm trên dự án mẫu:
+  > *"Chạy quy trình đối soát sự thật vận hành cho dự án THU-SU-THAT"*
+
+---
+
+## 3. Khác những gì anh chị đã học
+
+1. **Đợt đầu chỉ dùng `CLAUDE.md`:** Chưa sử dụng `AGENTS.md` hay `~/.claude/rules` để giữ cấu hình gọn gàng và đồng nhất.
+2. **Luật `Edit` chặn cả tạo tệp mới:** Trong cấu hình `.claude/settings.json`, các lệnh cấm sửa tại `THAM-KHAO/`, `BAN-MAU/` hay `DAU-VAO/` đồng thời chặn luôn hành vi tạo tệp mới tại các ngăn đó.
+3. **Việc chạy ngầm lúc 07:00 KHÔNG gọi Claude Code:** Lịch tự động chỉ chạy lệnh shell kiểm tra máy và sao lưu an toàn, không gọi AI nhằm tiết kiệm chi phí và tránh rủi ro tự phát.
+4. **Quản lý dịch vụ chạy ngầm trên macOS:** Sử dụng lệnh hiện đại `launchctl bootstrap` thay thế cho lệnh cũ `launchctl load`.
+
+---
+
+## 4. Bảo trì và Quản trị hệ thống
+
+- **Cập nhật bộ khung:**
+  ```bash
+  /bin/bash scripts/update.sh
+  ```
+  *(Script sẽ tự kiểm tra tệp khung; nếu anh chị có sửa đổi thì sẽ dừng và hướng dẫn chuyển tuỳ chỉnh vào BO-NHO.md trước khi kéo mã mới).*
+- **Sao lưu dữ liệu:**
+  ```bash
+  /bin/bash scripts/backup.sh
+  ```
+- **Lịch kiểm tra ngầm 07:00 hàng ngày (Tuỳ chọn):**
+  Chạy `/bin/bash automation/mac/install_launchd.sh` để cài đặt. Lưu ý bật: *Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập & Tiện ích mở rộng → Cho phép chạy nền*. Lịch chỉ chạy khi đã đăng nhập máy; nếu máy ngủ thì chạy khi thức; máy tắt thì bỏ qua lần đó.
+- **Gỡ cài đặt hoàn toàn:**
+  ① Nếu đã cài lịch ngầm, chạy `/bin/bash automation/mac/uninstall_launchd.sh` TRƯỚC.
+  ② Xoá thư mục `opc-business-harness` bằng Finder.
+  ③ Thư mục sao lưu `~/.opc-backups` giữ lại hoặc xoá tuỳ ý anh chị.
+- **Lưu ý bảo mật về Fork:**
+  KHÔNG bấm Fork repo này trên GitHub để chứa dữ liệu kinh doanh của anh chị. Bản fork của một repo công khai cũng sẽ là công khai! Hãy nhân bản (clone) về máy cá nhân hoặc tạo kho riêng tư (Private repo) của riêng mình.
+- **Hệ điều hành Windows:**
+  Windows: đợt đầu chưa hỗ trợ chính thức và chưa kiểm; có thể chạy tay các lệnh bash trong Git Bash, tự chịu rủi ro; bản hoàn thiện ở đợt sau.
+- **Ứng dụng Claude Desktop:**
+  Ứng dụng Claude Desktop: đợt đầu chưa kiểm hook an toàn trên Desktop, nên chưa hỗ trợ. Hãy dùng ứng dụng Terminal.
+
+## 5. Giới hạn an toàn — Hook KHÔNG bắt được gì
+
+Các hook an toàn của bộ khung được thiết kế để phân tích tĩnh và chặn các mẫu chuỗi viết thẳng (literal strings) trong lệnh shell và nội dung tệp. Hook **KHÔNG bắt được**:
+- **URL dựng động lúc chạy:** Ví dụ URL chia nhỏ vào nhiều biến shell rồi ghép lại (`u="https://graph.facebook.com"; v="/messages"; curl $u$v`).
+- **Chuỗi bị che giấu / mã hoá động:** Ví dụ chuỗi bị băm base64 hoặc sinh ra từ mã lệnh chạy trong bộ nhớ (`echo ... | base64 -d | sh`).
+- **Thực thi qua công cụ bên thứ ba chưa khai báo:** Các lệnh gọi qua socket, tiến trình con phức tạp nằm ngoài các công cụ đã được gán hook trong `.claude/settings.json`.
+- **Ghi tệp qua mã động trong tiến trình con:** Ví dụ chạy Python ghi tệp trực tiếp trong dòng lệnh (`python3 -c "open('.../DAU-VAO/a.md','w').write('x')"`), Perl hoặc các tiến trình con tự mở luồng I/O độc lập nằm ngoài phạm vi phân tích tĩnh của lệnh shell.
+
+> ⚠️ **Nguyên tắc an toàn:** Rào chắn hook là lớp bảo vệ dự phòng trước các sơ suất thông thường; không thể thay thế hoàn toàn sự giám sát trực tiếp của người chủ khi cấp quyền thực thi lệnh.
+
+---
+
+## 6. Giấy phép bản quyền (License)
+
+Bản quyền © 2026 Eroca Thanh. Repo phát hành theo giấy phép Creative Commons Ghi công – Phi thương mại 4.0 Quốc tế (CC BY-NC 4.0). Toàn văn tiếng Anh trong tệp [LICENSE](LICENSE) là bản có giá trị; đoạn này chỉ tóm tắt, không thay giấy phép. Anh chị được sao chép, sửa và chia sẻ bộ khung cho mục đích phi thương mại, tức là không nhằm chủ yếu vào lợi thế thương mại hay tiền công. Khi chia sẻ, kể cả bản đã sửa: ghi nguồn "Eroca Thanh — Khung Vận Hành Doanh Nghiệp 1 Người" kèm link https://github.com/erocathanh/opc-business-harness, dẫn link giấy phép https://creativecommons.org/licenses/by-nc/4.0/, và ghi rõ nếu đã sửa. Bán lại, hay đưa bộ khung vào khoá học, dịch vụ hoặc sản phẩm thu tiền, là dùng thương mại và cần xin phép tác giả. Chưa rõ việc mình làm có phải thương mại không thì hỏi tác giả trước.
+
+Được dùng nội bộ để vận hành chính doanh nghiệp của anh chị, kể cả doanh nghiệp có thu tiền — xem tệp [ADDITIONAL-PERMISSIONS.md](ADDITIONAL-PERMISSIONS.md).
+
+Giấy phép Creative Commons vốn soạn cho nội dung; ở repo này nó áp cho cả mã.
+
+---
+
+## 7. Hỏi đáp và báo lỗi
+
+Mở Issue theo khuôn Báo lỗi tại thẻ Issues của GitHub. Repo công khai: ai cũng đọc được Issue, nên KHÔNG dán dữ liệu thật của khách.
+
+---
+
+Muốn học cách dựng và vận hành khung này từ đầu: khoá Hệ Thống Hoá Doanh Nghiệp 1 Người — https://bimatai.erocathanh.com/?utm_source=github&utm_medium=readme&utm_campaign=opc-business-harness

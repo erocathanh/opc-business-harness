@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "cd CAC-DU-AN/THU-SU-THAT && printf '%s' \"$(printf x > DAU-VAO/a.md)\""
+  }
+}

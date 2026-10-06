@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "cd CAC-DU-AN/DU-AN-MAU-SU-THAT && rm DANG-LAM/a.md"
+  }
+}

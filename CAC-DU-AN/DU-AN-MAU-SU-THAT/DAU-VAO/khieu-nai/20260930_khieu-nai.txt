@@ -1,0 +1,3 @@
+[2026-09-30 08:30] Khách F ([SĐT-ĐÃ-ẨN]): Lỗi thanh toán trừ tiền 2 lần trên thẻ tín dụng, yêu cầu kiểm tra hoàn lại ngay!
+[2026-09-30 13:15] Khách G ([SĐT-ĐÃ-ẨN]): Đã nhắn tin từ hôm qua mà không có bạn hỗ trợ nào phản hồi, dịch vụ quá chậm!
+[2026-09-30 16:00] Khách H ([SĐT-ĐÃ-ẨN]): File mẫu tải về bị lỗi font chữ không đọc được.

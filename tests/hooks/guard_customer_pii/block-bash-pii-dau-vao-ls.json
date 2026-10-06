@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "echo \"0912345678\" >> CAC-DU-AN/THU-SU-THAT/DANG-LAM/nhap_v01_20260930.md; ls CAC-DU-AN/THU-SU-THAT/DAU-VAO/"
+  }
+}

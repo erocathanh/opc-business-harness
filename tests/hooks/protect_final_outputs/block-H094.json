@@ -1,0 +1,13 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "MultiEdit",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DAU-RA/da-chot_final.md",
+    "edits": [
+      {
+        "old_string": "chot",
+        "new_string": "x"
+      }
+    ]
+  }
+}

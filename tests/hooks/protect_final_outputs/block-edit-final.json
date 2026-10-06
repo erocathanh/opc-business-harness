@@ -1,0 +1,9 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/bao-gia_final.md",
+    "old_string": "giá 10tr",
+    "new_string": "giá 12tr"
+  }
+}

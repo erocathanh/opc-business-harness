@@ -1,0 +1,15 @@
+/CLAUDE-MASTER/BO-NHO.md
+/CLAUDE-MASTER/BANG-DIEU-KHIEN.md
+/CLAUDE-MASTER/LUU-TRU/*
+!/CLAUDE-MASTER/LUU-TRU/.gitkeep
+/CLAUDE-MASTER/ten-that.txt
+/CAC-DU-AN/*
+!/CAC-DU-AN/README.md
+!/CAC-DU-AN/DU-AN-MAU-SU-THAT/
+/logs/
+.claude/settings.local.json
+CLAUDE.local.md
+.DS_Store
+__pycache__/
+.env
+.env.*

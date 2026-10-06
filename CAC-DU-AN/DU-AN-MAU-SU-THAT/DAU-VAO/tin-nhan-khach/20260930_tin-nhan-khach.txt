@@ -1,0 +1,5 @@
+[2026-09-30 09:15] Khách A ([SĐT-ĐÃ-ẨN]): Tôi thanh toán khoá học từ sáng mà chưa nhận được email xác nhận kích hoạt tài khoản!
+[2026-09-30 10:20] Khách B ([SĐT-ĐÃ-ẨN]): Video bài học số 3 bị giật hình, không tải được tài liệu đính kèm.
+[2026-09-30 11:45] Khách C ([SĐT-ĐÃ-ẨN]): Cho mình hỏi khung vận hành này có chạy được trên máy Mac chip Intel không?
+[2026-09-30 14:10] Khách D ([SĐT-ĐÃ-ẨN]): Nội dung bài giảng rất thực tế, nhưng phần thiết lập hook cần hướng dẫn chi tiết hơn.
+[2026-09-30 15:30] Khách E ([SĐT-ĐÃ-ẨN]): Tôi muốn xuất hoá đơn công ty thì liên hệ bộ phận nào?

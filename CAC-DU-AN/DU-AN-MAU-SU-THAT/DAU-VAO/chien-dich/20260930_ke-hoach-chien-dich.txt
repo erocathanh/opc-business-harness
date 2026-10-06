@@ -1,0 +1,5 @@
+# Kế hoạch chiến dịch mẫu
+
+Lưu ý: Ngăn chiến dịch này là tài liệu người chủ tự duyệt và thao tác tay.
+Bộ kỹ năng opc-wiki-source-of-truth không tự động đọc hay can thiệp gửi tin cho các chiến dịch trong thư mục này.
+Hook an toàn guard_bulk_send sẽ yêu cầu duyệt trước khi có bất kỳ lệnh gửi dữ liệu nào ra dịch vụ ngoài.
