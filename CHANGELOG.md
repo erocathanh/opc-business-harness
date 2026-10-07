@@ -148,11 +148,30 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
    - Hàm dùng chung đọc nhị phân, bỏ BOM byte `\xef\xbb\xbf`, chỉ ngắt dòng tại `\n`, loại bỏ `\r` cuối dòng và giải mã UTF-8 chặt chẽ.
    - Bắt lỗi giải mã và đọc tệp ở cả `.gitignore` gốc và tệp lồng `CAC-DU-AN/.gitignore` (kể cả khi là lối tắt treo).
 3. **Gia cố quy trình ghi tệp và dọn tệp tạm:**
-   - Sinh tên tạm và lấy thời gian nằm trong phạm vi khối `try/finally` giữ file descriptor của thư mục đích; đảm bảo luôn đóng descriptor và dọn tệp tạm trong mọi trường hợp lỗi hoặc ngắt ngang.
+   - Sinh tên tạm và lấy thời gian nằm trong phạm vi khối `try/finally` giữ file descriptor của thư mục đích; luôn đóng descriptor; cố gắng dọn tệp tạm trên mọi đường lỗi hoặc ngắt; nếu tiến trình bị giết đột ngột có thể còn tệp `.hop-thu_*.partial` trong thư mục đích.
    - Phân loại lỗi đĩa đầy (`ENOSPC`, `EDQUOT`) với thông báo rõ ràng cho người dùng.
 4. **Bảo vệ nạp và lưu tệp chìa/muối:**
    - Thêm cờ `os.O_NONBLOCK` khi nạp chìa, muối và mở muối cũ, đóng file descriptor an toàn trên mọi nhánh lỗi.
    - Công bố tệp muối mới sinh bằng `os.link` không ghi đè, xử lý tranh chấp tạo muối đồng thời an toàn và dọn tệp tạm.
 5. **Bộ tự kiểm `--self-test`:**
    - Hoàn thiện và cập nhật 9 phép kiểm định danh, bổ sung 2 phép mới (`last-scan-catches-late-pii` và `ignore-file-read-like-git`), nâng tổng số lên 44 phép tự kiểm định danh đạt chuẩn.
+
+### Khác đặc tả v06 (BỔ SUNG-10 vá sau phát hành: xử lý lỗi sau công bố, kiểm tra muối có sẵn và hoàn thiện tự kiểm)
+
+1. **Xử lý lỗi sau khi đã công bố tệp kết quả:**
+   - Nhận «đã công bố» bằng định danh inode/device của tệp tạm (so khớp qua descriptor); tránh nhận nhầm tệp của tiến trình khác khi gặp cuộc đua cùng giây. Cố gắng thông báo «Đã lưu kết quả tại ...» (lỗi đầu ra hay ngắt lặp có thể làm mất thông báo).
+   - Bao cả bước đóng dest_fd và helper thông báo vào khối bảo vệ sau công bố. Quy định mã thoát thống nhất: ưu tiên ngắt ngang KeyboardInterrupt (130) kể cả khi ngắt xảy ra trong lúc dọn dẹp hoặc in thông báo; lệnh kết thúc SystemExit khác 0 giữ đúng mã (code số); lỗi dọn dẹp hoặc lỗi thông thường sau công bố thoát mã 0 (kèm cảnh báo vì dữ liệu chính đã an toàn; thông báo được scrub sạch token trước cả 2 đầu ra out và stderr dự phòng). Trước công bố không nuốt ngắt và thống nhất ưu tiên KeyboardInterrupt (130) > SystemExit khác 0 > lỗi thường.
+2. **Kiểm tra nghiêm ngặt tệp muối có sẵn:**
+   - Mở và kiểm tra tệp muối có sẵn trên descriptor an toàn (tệp thường, đúng 32 byte, thuộc người dùng hiện tại, không có nhiều tên liên kết; quyền lỏng ⇒ siết về 600 rồi dùng (có báo dòng «Đã siết quyền tệp muối về 600.»); nếu tệp muối đang có nhiều liên kết thì thử lại tối đa 3 lần cách 0.2s rồi khuyên đợi chạy lại, không đổi tên muối) trước khi công bố chìa; thông báo rõ khi dùng muối có sẵn và từ chối lưu chìa nếu muối hỏng (lối tắt, không phải tệp thường, quá ngắn, dài hơn 32 byte, không thuộc người dùng hiện tại). Bắt các lỗi kiểm tra thông thường thành câu thông báo chuẩn, không traceback.
+3. **Mở rộng và gia cố bộ tự kiểm (47 phép):**
+   - Phép 41: Bọc `SystemExit` và `Exception` tránh gãy ngang bộ tự kiểm khi trùng tên tệp tạm.
+   - Phép 44: Thêm các ca từ chối nghiêm ngặt cho tệp `.gitignore` (dòng thừa `\r`, byte NUL, tệp chỉ có BOM, tệp rỗng, lỗi mở tệp do quyền 000 kèm báo đường dẫn).
+   - Phép 35: Thống nhất `load_salt` trả `bytes`, `hash_id` nhận và chuyển đổi `bytearray` sang `bytes`; so sánh các trường thật `ma_nguoi` và `hoi_thoai` bắt buộc hiện diện, đúng kiểu str, không rỗng; bọc `try/except Exception` để ném lỗi băm không làm gãy traceback toàn tiến trình.
+   - Phép 38: Bổ sung kiểm tra mở FIFO trong luồng có giới hạn thời gian 5 giây, bảo đảm không bị treo nhờ cờ `O_NONBLOCK`; quản lý hoàn nguyên trạng thái toàn cục (stdout/stderr/stdin/getpass/HOME) tại luồng chính để tránh làm câm các phép kiểm tiếp theo khi luồng phụ bị treo.
+   - Phép 39: Mở rộng quét PII đệ quy trên mọi trường chuỗi của các bản ghi của phép quét; thêm ca đối chứng bản ghi lồng có PII để phát hiện đột biến quét nông.
+   - Phép 45: Kiểm tra xử lý lỗi sau công bố khi không xoá được tệp tạm (bơm OSError), thoát mã 0, so khớp cả `st_dev` và `st_ino`, kiểm tra quyền 0o600 và đủ 4 bản ghi mock.
+   - Phép 46: Kiểm tra từ chối tệp muối có sẵn hỏng (16/33 byte, nlink > 1 giữ chìa cũ/nội dung/quyền cả hai tên), thêm ca thử lại thành công khi `st_nlink > 1` tạm thời, chạy ca thua liên kết với muối hỏng qua `save_token.main()` thật; kiểm tra đối chứng dương với muối 32 byte quyền 600 và ca siết quyền tệp muối lỏng về 600 có thông báo.
+   - Phép 47: Kiểm tra xử lý ngắt ngang sau công bố khi không xoá được tệp tạm (bơm KeyboardInterrupt), thoát mã 130 và thông báo «Đã lưu kết quả tại ...» kèm tên tệp tạm còn sót; ca ngắt ngay sau link kết hợp lỗi unlink dọn dẹp; ca 4b bảo toàn nội dung tệp lạ, dọn sạch tệp tạm và kiểm tra cả stderr dự phòng trong ca âm; ca 5..9 kiểm tra tích luỹ ngoại lệ ngắt/SystemExit qua `select_exit_priority`, bảo đảm dọn tệp tạm trong `try/finally` khi `os.stat` ngắt và ca dương lọc chìa trên stderr dự phòng.
+   - Phép 13 (Mở rộng): Thu thập và quét toàn bộ các buffer mới và stderr dự phòng, khẳng định không rò rỉ token giả.
+   - Lượt 6 (Vá B.7.1 & B.7.2): Bổ sung hàm hợp nhất ưu tiên mã thoát `select_exit_priority` (KeyboardInterrupt 130 > SystemExit khác 0 > lỗi thường 0), bọc đối chiếu inode trong `try/finally` bảo đảm luôn dọn tệp tạm kể cả khi `os.stat` bị ngắt, và bổ sung 5 ca thử nghiệm cho Phép 47 (tổng 10 ca con).
 

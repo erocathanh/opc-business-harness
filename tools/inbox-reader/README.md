@@ -55,11 +55,11 @@ Tin có dữ liệu riêng viết khác thường mà bộ đọc dò ra nhưng 
    - Tại ô **User or Page**, bấm chọn đúng Trang doanh nghiệp của anh chị (tài khoản thao tác cần có quyền quản trị hoặc nhắn tin trên Trang).
    - Bấm nút **Generate Token** để tạo Page Token ngắn hạn.
 4. **Lưu token an toàn vào máy:**
-   Mở ứng dụng Terminal và chạy lệnh sau (người chủ tự thao tác, không nhờ AI chạy):
+   Mở ứng dụng Terminal và chạy lệnh sau (người chủ tự thao tác bằng tài khoản thường, không `sudo`, không nhờ AI chạy):
    ```bash
    python3 tools/inbox-reader/save_token.py
    ```
-   Dán token vừa lấy vào cửa sổ Terminal (ký tự sẽ được ẩn để bảo mật). Bộ lưu chìa chỉ chặn chuỗi rỗng, có khoảng trắng, có ký tự lạ, có dấu nháy, là đường dẫn, hoặc quá ngắn. Thư mục cấu hình `opc-business-harness`, tệp chìa cũ hoặc tệp muối cũ nếu là lối tắt thì bộ lưu chìa từ chối thao tác (thư mục cha `~/.config` là lối tắt thì được chấp nhận).
+    Dán token vừa lấy vào cửa sổ Terminal (ký tự sẽ được ẩn để bảo mật). Bộ lưu chìa chỉ chặn chuỗi rỗng, có khoảng trắng, có ký tự lạ, có dấu nháy, là đường dẫn, hoặc quá ngắn. Kho cấu hình cần đặt trên ổ hỗ trợ quyền POSIX (ổ trong của máy); ổ ngoài FAT/exFAT hay thư mục mạng có thể bị từ chối vì không giữ quyền 600/chủ sở hữu. Khi lưu, nếu tệp muối đã có sẵn, bộ lưu chìa kiểm tra chặt chẽ tính hợp lệ (phải là tệp thường, đúng 32 byte, thuộc người dùng hiện tại, không có nhiều tên liên kết; quyền lỏng ⇒ siết về 600 rồi dùng (có báo)) trước khi công bố chìa; nếu muối có sẵn không đạt chuẩn (lối tắt, không phải tệp thường, quá ngắn, dài hơn 32 byte, không thuộc người dùng hiện tại) sẽ từ chối lưu chìa. Khi tệp muối đang có nhiều tên liên kết (có thể một lượt lưu khác chưa dọn xong), bộ lưu chìa thử lại tối đa 3 lần cách 0.2s; nếu vẫn còn nhiều tên liên kết sẽ từ chối lưu chìa với hướng dẫn đợi một lúc rồi chạy lại, không tự ý đổi tên tệp muối. Thư mục cấu hình `opc-business-harness`, tệp chìa cũ hoặc tệp muối cũ nếu là lối tắt thì bộ lưu chìa từ chối thao tác (thư mục cha `~/.config` là lối tắt thì được chấp nhận).
 
 ---
 
@@ -76,11 +76,12 @@ Không đặt tên dự án trùng tên dự án mẫu, kể cả viết thườ
 - Tệp kết quả có định dạng: `hop-thu_<YYYYmmdd-HHMMSS>.jsonl`.
 - Nếu mọi hội thoại đều lỗi: bộ đọc in «Không đọc được hội thoại nào (N hội thoại đều lỗi). Đợi ít phút rồi chạy lại.», mã 1, không tạo tệp.
 - Nếu có hội thoại bỏ qua nhưng không phải tất cả: bộ đọc ghi bình thường, sau các dòng số đếm in thêm «Có N hội thoại không đọc được; các hội thoại còn lại đã ghi đủ.», mã 0.
+- Nếu lỗi hoặc ngắt xảy ra sau khi tệp kết quả đã công bố: bộ đọc cố gắng thông báo «Đã lưu kết quả tại <đường dẫn đầy đủ>. Lỗi sau khi lưu: <lý do>{còn tệp tạm <tên> nếu có}» (đầu ra thông báo được lọc sạch token trước khi in; ngắt phát sinh trong lúc thông báo vẫn được tôn trọng). Mã thoát: ưu tiên ngắt ngang (KeyboardInterrupt) thoát mã 130 (kể cả khi ngắt xảy ra trong lúc dọn dẹp hoặc in thông báo); lệnh kết thúc (SystemExit khác 0) giữ đúng mã; lỗi dọn dẹp hoặc lỗi thông thường sau công bố thoát mã 0 (kèm cảnh báo vì dữ liệu chính đã an toàn).
 
 ### Phiên bản Graph API và cờ tuỳ chọn:
 - **Phiên bản API:** Bộ đọc hỏi Graph API v25.0 (Meta hỗ trợ bản này tới 29/07/2028). App Meta gọi API lần đầu sau khi đã có bản mới hơn sẽ được Meta tự phục vụ bằng bản mới hơn; khi đó bộ đọc in một dòng cho biết bản đang phục vụ. Muốn hỏi thẳng một bản khác: `--api-version vNN.N`.
 - **Cờ `--limit N`:** Giới hạn số lượng hội thoại cần đọc (mặc định 15, tối đa 50). Ví dụ: `--limit 20`.
-- **An toàn thư mục và ổ đĩa:** Thư mục `CAC-DU-AN` có lối tắt thì bộ đọc từ chối ghi. Bộ đọc dùng cơ chế công bố tệp an toàn (không ghi đè qua liên kết cứng); nếu ổ đĩa không hỗ trợ cách ghi này thì bộ đọc báo lỗi và yêu cầu chuyển thư mục dự án sang ổ trong của máy rồi chạy lại.
+- **An toàn thư mục và ổ đĩa:** Thư mục `CAC-DU-AN` có lối tắt thì bộ đọc từ chối ghi. Chạy bằng tài khoản thường (không `sudo`), kho cấu hình và thư mục dự án đặt trên ổ hỗ trợ quyền POSIX (ổ trong của máy); ổ ngoài FAT/exFAT hay thư mục mạng có thể bị từ chối vì không giữ quyền 600/chủ sở hữu. Bộ đọc dùng cơ chế công bố tệp an toàn (không ghi đè qua liên kết cứng); nếu ổ đĩa không hỗ trợ cách ghi này thì bộ đọc báo lỗi và yêu cầu chuyển thư mục dự án sang ổ trong của máy rồi chạy lại.
 
 ### Một số lưu ý về giới hạn của Meta:
 - Mỗi hội thoại, Graph API chỉ trả về tối đa 20 tin nhắn gần nhất.

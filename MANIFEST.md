@@ -1,6 +1,6 @@
-# MANIFEST — opc-business-harness (2026-10-06 22:46 London)
+# MANIFEST — opc-business-harness (2026-10-07 03:38 London)
 
-Băm từ commit `99150f3` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
+Băm từ commit `a4991df` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
 
 md5(8)    cỡ(byte)  tệp
 06b93823      26470  .claude/hooks/bash_parser.py
@@ -37,7 +37,7 @@ e0156f57       1081  CAC-DU-AN/DU-AN-MAU-SU-THAT/DU-AN.md
 d41d8cd9          0  CAC-DU-AN/DU-AN-MAU-SU-THAT/THAM-KHAO/.gitkeep
 96a0c6ea        504  CAC-DU-AN/DU-AN-MAU-SU-THAT/nhat-ky.md
 ad5fd2f0       1446  CAC-DU-AN/README.md
-84baf10b      19630  CHANGELOG.md
+1cf4af5c      24851  CHANGELOG.md
 30792eb7       5271  CLAUDE-MASTER/BANG-DIEU-KHIEN.template.md
 4f043fde       1982  CLAUDE-MASTER/BO-NHO.template.md
 89f66317      13767  CLAUDE-MASTER/CLAUDE.md
@@ -327,6 +327,6 @@ bfbf89d7        278  tests/hooks/remind_cross_check/remind-dang-lam-missing-sect
 8ee81b08        371  tests/hooks/remind_cross_check/remind-header-in-sentence.json
 ab7086b8        242  tests/hooks/remind_cross_check/remind-uppercase-filename.json
 5a6af2ef       3330  tests/inbox_reader/mau-hop-thu.json
-cfec3e14       9439  tools/inbox-reader/README.md
-69e4ae53     123060  tools/inbox-reader/fetch_page_messages.py
-2833abc2       6308  tools/inbox-reader/save_token.py
+8a7bd910      11530  tools/inbox-reader/README.md
+ef11ce40     173935  tools/inbox-reader/fetch_page_messages.py
+ba138f53       8907  tools/inbox-reader/save_token.py

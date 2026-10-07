@@ -19,8 +19,10 @@ import urllib.parse
 import secrets
 import errno
 import stat
+import threading
+import time
 from datetime import datetime, date, timedelta
-from typing import List, Dict, Any, Tuple, Optional
+from typing import List, Dict, Any, Tuple, Optional, Union
 
 GRAPH_API_VERSION = 'v25.0'
 GRAPH_API_VERSION_EXPIRES = '2028-07-29'
@@ -142,8 +144,10 @@ def format_graph_error(code: int, subcode: int, step: str = "", status_code: int
         return "Đây là chìa Người dùng, chưa phải chìa Trang. Trong Graph API Explorer, ở ô User or Page chọn đúng Trang rồi lấy lại chìa."
     return f"Lỗi API {code} (mã phụ {subcode}). Vui lòng kiểm tra cấu hình app Meta."
 
-def hash_id(salt: bytes, page_id: str, raw_id: str) -> str:
+def hash_id(salt: Union[bytes, bytearray], page_id: str, raw_id: str) -> str:
     """Tạo mã định danh ẩn danh dạng chữ cái từ id gốc."""
+    if isinstance(salt, bytearray):
+        salt = bytes(salt)
     h = hmac.new(salt, f"{page_id}|{raw_id}".encode('utf-8'), 'sha256').hexdigest()
     letters = 'abcdefghijklmnop'
     code = ''.join(letters[int(c, 16)] for c in h[:10])
@@ -249,6 +253,8 @@ def read_gitignore_lines(file_path: str) -> List[str]:
     """Đọc tệp .gitignore đúng như git: mở nhị phân, bỏ BOM, tách tại byte \\n, bỏ \\r cuối mỗi dòng, giải mã utf-8 chặt."""
     with open(file_path, "rb") as f:
         raw = f.read()
+    if b"\x00" in raw:
+        raise ValueError("Tệp .gitignore chứa byte NUL")
     if raw.startswith(b"\xef\xbb\xbf"):
         raw = raw[3:]
     raw_lines = raw.split(b"\n")
@@ -268,7 +274,7 @@ def check_project_destination(root_dir: str, du_an: str) -> Tuple[bool, str, str
     try:
         gi_lines = read_gitignore_lines(gitignore_path)
     except Exception as e:
-        return False, f"Lỗi đọc .gitignore: {type(e).__name__}", ""
+        return False, f"Lỗi đọc .gitignore ({gitignore_path}): {type(e).__name__}", ""
 
     has_mandatory = False
     for raw_line in gi_lines:
@@ -711,10 +717,55 @@ def run(
             say(f"Không tạo hoặc mở được thư mục đích ({type(e).__name__}). Kiểm quyền ghi và chỗ trống của ổ đĩa.", token, out=out)
         sys.exit(1)
 
+    published_file = None
+    tmp_unlink_err = None
+    tmp_created = False
+    tmp_filename = ""
+    cand_published_path = None
+    cand_name = None
+    tmp_dev_ino = None
+    post_publish_exc = None
+    close_dest_err = None
+    recovery_stat_exc = None
+
+    def select_exit_priority(*excs) -> tuple:
+        flat = []
+        for item in excs:
+            if isinstance(item, (list, tuple)):
+                flat.extend([e for e in item if e is not None])
+            elif item is not None:
+                flat.append(item)
+        if not flat:
+            return 0, None
+        kbd = next((e for e in flat if isinstance(e, KeyboardInterrupt)), None)
+        if kbd is not None:
+            return 130, kbd
+        sys_err = next((e for e in flat if isinstance(e, SystemExit) and e.code not in (0, None)), None)
+        if sys_err is not None:
+            c = sys_err.code if isinstance(sys_err.code, int) else 1
+            return c, sys_err
+        return 0, flat[0]
+
+    def notify_post_publish(msg: str) -> list:
+        cleaned = scrub(str(msg), token)
+        notify_excs = []
+        printed = False
+        try:
+            print(cleaned, file=out)
+            printed = True
+        except BaseException as e:
+            notify_excs.append(e)
+        if not printed:
+            try:
+                sys.__stderr__.write(cleaned + "\n")
+                sys.__stderr__.flush()
+            except BaseException as e:
+                notify_excs.append(e)
+        return notify_excs
+
     try:
         now_str = datetime.now().strftime("%Y%m%d-%H%M%S")
         tmp_filename = f".hop-thu_{now_str}_{os.getpid()}_{secrets.token_hex(4)}.partial"
-        tmp_created = False
         final_linked = False
         tmp_fd = None
         main_filename = ""
@@ -723,6 +774,8 @@ def run(
             try:
                 tmp_fd = os.open(tmp_filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dest_fd)
                 tmp_created = True
+                st_tmp = os.fstat(tmp_fd)
+                tmp_dev_ino = (st_tmp.st_dev, st_tmp.st_ino)
                 with os.fdopen(tmp_fd, "w", encoding="utf-8", errors="backslashreplace") as out_f:
                     tmp_fd = None
                     for line in all_memory_lines:
@@ -738,14 +791,20 @@ def run(
 
             for idx in range(101):
                 cand_name = f"hop-thu_{now_str}.jsonl" if idx == 0 else f"hop-thu_{now_str}_{idx}.jsonl"
+                cand_published_path = os.path.join(target_dir, cand_name)
                 try:
                     os.link(tmp_filename, cand_name, src_dir_fd=dest_fd, dst_dir_fd=dest_fd)
                     main_filename = cand_name
+                    published_file = cand_published_path
                     final_linked = True
                     break
                 except FileExistsError:
+                    cand_published_path = None
+                    cand_name = None
                     continue
                 except OSError as e:
+                    cand_published_path = None
+                    cand_name = None
                     if getattr(e, 'errno', None) in (errno.ENOSPC, errno.EDQUOT):
                         say("Ổ đĩa hết chỗ; chưa ghi được tệp kết quả. Dọn bớt rồi chạy lại.", token, out=out)
                     else:
@@ -757,42 +816,114 @@ def run(
                 sys.exit(1)
 
         finally:
-            if tmp_fd is not None:
-                try:
-                    os.close(tmp_fd)
-                except OSError:
-                    pass
-            if tmp_created:
-                try:
-                    os.unlink(tmp_filename, dir_fd=dest_fd)
-                except OSError:
-                    pass
+            # Nhánh khôi phục bằng INODE: đối chiếu TRƯỚC KHI xoá tệp tạm
+            # Bọc đối chiếu trong try/finally để bước dọn tệp tạm luôn chạy kể cả khi stat ném KeyboardInterrupt/SystemExit
+            try:
+                if published_file is None and cand_name is not None and tmp_dev_ino is not None:
+                    try:
+                        cand_st = os.stat(cand_name, dir_fd=dest_fd, follow_symlinks=False)
+                        if (cand_st.st_dev, cand_st.st_ino) == tmp_dev_ino:
+                            published_file = cand_published_path
+                            main_filename = cand_name
+                    except OSError:
+                        pass
+                    except BaseException as e:
+                        recovery_stat_exc = e
+            finally:
+                if tmp_fd is not None:
+                    try:
+                        os.close(tmp_fd)
+                    except OSError:
+                        pass
+                if tmp_created:
+                    try:
+                        os.unlink(tmp_filename, dir_fd=dest_fd)
+                        tmp_created = False
+                    except BaseException as e:
+                        tmp_unlink_err = e
+    except BaseException as e:
+        post_publish_exc = e
     finally:
-        try:
-            os.close(dest_fd)
-        except OSError:
-            pass
+        if dest_fd is not None:
+            try:
+                os.close(dest_fd)
+            except BaseException as e:
+                close_dest_err = e
 
-    out_file = os.path.join(target_dir, main_filename)
+    # Quyết định mã thoát và xử lý lỗi:
+    if published_file is None:
+        all_pre_excs = [e for e in [post_publish_exc, recovery_stat_exc, tmp_unlink_err, close_dest_err] if e is not None]
+        if all_pre_excs:
+            kbd_exc = next((e for e in all_pre_excs if isinstance(e, KeyboardInterrupt)), None)
+            if kbd_exc is not None:
+                sys.exit(130)
+            sys_exc = next((e for e in all_pre_excs if isinstance(e, SystemExit) and e.code not in (0, None)), None)
+            if sys_exc is not None:
+                raise sys_exc
+            if post_publish_exc is not None:
+                raise post_publish_exc
+            if recovery_stat_exc is not None:
+                raise recovery_stat_exc
+            if tmp_unlink_err is not None:
+                raise tmp_unlink_err
+            if close_dest_err is not None:
+                raise close_dest_err
 
-    say(f"Hội thoại: {total_convs}", token, out=out)
-    say(f"Tin nhắn: {total_messages}", token, out=out)
-    say(f"Vị trí đã che: {total_masked}", token, out=out)
-    say(f"Tin bỏ nội dung: {total_withheld}", token, out=out)
-    say(f"Bỏ qua: {total_skipped}", token, out=out)
-    say(f"Tệp kết quả: {out_file}", token, out=out)
-    if total_skipped > 0:
-        say(f"Có {total_skipped} hội thoại không đọc được; các hội thoại còn lại đã ghi đủ.", token, out=out)
+    # Sau công bố:
+    all_post_excs = [e for e in [post_publish_exc, recovery_stat_exc, tmp_unlink_err, close_dest_err] if e is not None]
+    if published_file is not None and all_post_excs:
+        exit_code, winning_exc = select_exit_priority(all_post_excs)
 
-    return {
-        "conversations": total_convs,
-        "messages": total_messages,
-        "masked": total_masked,
-        "withheld": total_withheld,
-        "skipped": total_skipped,
-        "out_file": out_file,
-        "served_version": served_ver
-    }
+        tmp_info = f" (còn tệp tạm {tmp_filename})" if tmp_created else ""
+        if isinstance(winning_exc, SystemExit):
+            if isinstance(winning_exc.code, int):
+                err_name = f"SystemExit({winning_exc.code})"
+            else:
+                err_name = "SystemExit(không phải mã số)"
+        else:
+            err_name = type(winning_exc).__name__
+
+        notify_excs = notify_post_publish(f"Đã lưu kết quả tại {published_file}. Lỗi sau khi lưu: {err_name}{tmp_info}.")
+        combined_post_excs = all_post_excs + notify_excs
+        final_exit_code, _ = select_exit_priority(combined_post_excs)
+
+        sys.exit(final_exit_code)
+
+    try:
+        out_file = os.path.join(target_dir, main_filename)
+
+        say(f"Hội thoại: {total_convs}", token, out=out)
+        say(f"Tin nhắn: {total_messages}", token, out=out)
+        say(f"Vị trí đã che: {total_masked}", token, out=out)
+        say(f"Tin bỏ nội dung: {total_withheld}", token, out=out)
+        say(f"Bỏ qua: {total_skipped}", token, out=out)
+        say(f"Tệp kết quả: {out_file}", token, out=out)
+        if total_skipped > 0:
+            say(f"Có {total_skipped} hội thoại không đọc được; các hội thoại còn lại đã ghi đủ.", token, out=out)
+
+        return {
+            "conversations": total_convs,
+            "messages": total_messages,
+            "masked": total_masked,
+            "withheld": total_withheld,
+            "skipped": total_skipped,
+            "out_file": out_file,
+            "served_version": served_ver
+        }
+    except BaseException as e:
+        if published_file is not None:
+            tmp_info = f" (còn tệp tạm {tmp_filename})" if tmp_created else ""
+            if isinstance(e, KeyboardInterrupt):
+                err_name = "KeyboardInterrupt"
+            elif isinstance(e, SystemExit):
+                err_name = f"SystemExit({e.code})" if isinstance(e.code, int) else "SystemExit(không phải mã số)"
+            else:
+                err_name = type(e).__name__
+            notify_excs = notify_post_publish(f"Đã lưu kết quả tại {published_file}. Lỗi sau khi lưu: {err_name}{tmp_info}.")
+            combined_excs = [e] + notify_excs
+            final_exit_code, _ = select_exit_priority(combined_excs)
+            sys.exit(final_exit_code)
+        raise
 
 class MockResponse:
     def __init__(self, response_dict: dict, status_code: int = 200, headers: Optional[Dict[str, str]] = None):
@@ -829,7 +960,7 @@ class MockOpener:
         raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b'{"error":{"code":404,"message":"Not Found"}}'))
 
 def run_self_test(break_given_name: bool = False) -> int:
-    """Chạy trọn vẹn 44 phép tự kiểm tra offline trên đường mã thật."""
+    """Chạy trọn vẹn 47 phép tự kiểm tra offline trên đường mã thật."""
     global mask_names, scrub
     test_json_file = os.path.join(project_dir, "tests", "inbox_reader", "mau-hop-thu.json")
     if not os.path.exists(test_json_file):
@@ -1926,10 +2057,58 @@ def run_self_test(break_given_name: bool = False) -> int:
 
     salt_16_run_out = io.StringIO()
     salt_16_run_exit = 0
+    run_16_counts = {}
     try:
         run_16_counts = run(opener=mock_opener, token=fake_token, salt=b"0123456789abcdef", root_dir=fake_root, du_an="THU-SU-THAT", out=salt_16_run_out)
     except SystemExit as se:
         salt_16_run_exit = se.code
+    except Exception:
+        salt_16_run_exit = 99
+
+    salt_ba_run_out = io.StringIO()
+    salt_ba_run_exit = 0
+    run_ba_counts = {}
+    try:
+        run_ba_counts = run(opener=mock_opener, token=fake_token, salt=bytearray(b"0123456789abcdef"), root_dir=fake_root, du_an="THU-SU-THAT", out=salt_ba_run_out)
+    except SystemExit as se:
+        salt_ba_run_exit = se.code
+    except Exception:
+        salt_ba_run_exit = 99
+
+    # So sánh hash_id của 2 lượt run (bytes vs bytearray)
+    run_hash_match = False
+    f_16 = run_16_counts.get("out_file") if isinstance(run_16_counts, dict) else None
+    f_ba = run_ba_counts.get("out_file") if isinstance(run_ba_counts, dict) else None
+    if f_16 and f_ba and os.path.exists(f_16) and os.path.exists(f_ba):
+        try:
+            with open(f_16, "r", encoding="utf-8") as f1, open(f_ba, "r", encoding="utf-8") as f2:
+                rows_16 = [json.loads(l) for l in f1 if l.strip()]
+                rows_ba = [json.loads(l) for l in f2 if l.strip()]
+            r1_ma = [r.get("ma_nguoi") for r in rows_16]
+            r2_ma = [r.get("ma_nguoi") for r in rows_ba]
+            r1_ht = [r.get("hoi_thoai") for r in rows_16]
+            r2_ht = [r.get("hoi_thoai") for r in rows_ba]
+            run_hash_match = (
+                len(rows_16) > 0
+                and len(rows_16) == len(rows_ba)
+                and all(isinstance(x, str) and len(x) > 0 for x in r1_ma)
+                and all(isinstance(x, str) and len(x) > 0 for x in r1_ht)
+                and r1_ma == r2_ma
+                and r1_ht == r2_ht
+            )
+        except Exception:
+            run_hash_match = False
+
+    # Thống nhất load_salt trả bytes, hash_id nhận bytes và bytearray, kết quả băm trùng nhau
+    bytearray_ok = False
+    try:
+        salt_bytes = b"0123456789abcdef"
+        salt_ba = bytearray(salt_bytes)
+        h_bytes = hash_id(salt_bytes, "page_123", "user_456")
+        h_ba = hash_id(salt_ba, "page_123", "user_456")
+        bytearray_ok = (isinstance(salt_16_val, bytes) and h_bytes == h_ba and bool(h_bytes))
+    except Exception:
+        bytearray_ok = False
 
     salt_tests_ok = (
         salt_15_exit == 1 and "muối quá ngắn" in salt_15_out.getvalue()
@@ -1937,8 +2116,11 @@ def run_self_test(break_given_name: bool = False) -> int:
         and salt_8_exit == 1 and "muối quá ngắn" in salt_8_out.getvalue()
         and ls_short_exit == 1 and "quá ngắn" in ls_short_out.getvalue()
         and salt_16_val == b"0123456789abcdef"
-        and salt_16_run_exit == 0 and run_16_counts.get("conversations", 0) > 0
+        and salt_16_run_exit == 0 and isinstance(run_16_counts, dict) and run_16_counts.get("conversations", 0) > 0
+        and salt_ba_run_exit == 0 and isinstance(run_ba_counts, dict) and run_ba_counts.get("conversations", 0) > 0
+        and run_hash_match
         and ls_loose_exit == 1 and "quyền lỏng" in ls_loose_out.getvalue()
+        and bytearray_ok
     )
     if salt_tests_ok:
         print("OK short-salt-refused")
@@ -2431,7 +2613,7 @@ def run_self_test(break_given_name: bool = False) -> int:
     race_salt_target = os.path.join(cfg_race, "hash-salt")
 
     orig_save_link = os.link
-    other_runner_salt = b"other_salt_winner_1234567890abcdef"
+    other_runner_salt = b"other_salt_winner_1234567890abcd"
     def race_link(src, dst, *args, **kwargs):
         if dst == race_salt_target:
             with open(race_salt_target, "wb") as f:
@@ -2467,8 +2649,65 @@ def run_self_test(break_given_name: bool = False) -> int:
         and len(remaining_tmps) == 0
     )
 
+    # Ca đặt FIFO đúng chỗ tệp muối trong HOME giả: từ chối tức thì không treo (trong luồng phụ <= 5s)
+    fake_st_home_fifo = os.path.join(save_tok_dir_root, "home-fifo")
+    cfg_fifo = os.path.join(fake_st_home_fifo, ".config", "opc-business-harness")
+    os.makedirs(cfg_fifo, exist_ok=True)
+    fifo_path = os.path.join(cfg_fifo, "hash-salt")
+    try:
+        os.mkfifo(fifo_path, 0o600)
+    except OSError:
+        pass
+
+    fifo_exit = None
+    fifo_out = io.StringIO()
+    def run_fifo_test():
+        nonlocal fifo_exit
+        try:
+            save_token_mod.main()
+        except SystemExit as se:
+            fifo_exit = se.code
+        except Exception:
+            fifo_exit = 99
+
+    import threading
+    orig_s = sys.stdin
+    orig_h = os.environ.get("HOME")
+    orig_gp = getpass.getpass
+    orig_out = sys.stdout
+    orig_err = sys.stderr
+
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_fifo
+        getpass.getpass = lambda prompt="": fake_token
+        sys.stdout = fifo_out
+        sys.stderr = fifo_out
+
+        t_fifo = threading.Thread(target=run_fifo_test, daemon=True)
+        t_fifo.start()
+        t_fifo.join(timeout=5.0)
+        fifo_hung = t_fifo.is_alive()
+    finally:
+        sys.stdout = orig_out
+        sys.stderr = orig_err
+        sys.stdin = orig_s
+        getpass.getpass = orig_gp
+        if orig_h is not None:
+            os.environ["HOME"] = orig_h
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    fifo_salt_ok = (
+        not fifo_hung
+        and fifo_exit == 1
+        and not os.path.exists(os.path.join(cfg_fifo, "meta-page-token"))
+        and fake_token not in fifo_out.getvalue()
+    )
+
     if (filters_unchanged and st_sym_ok and st_short_salt_ok and sym_salt_ok and st_good_ok
-            and salt_644_ok and sym_tok_ok and sym_cfg_ok and race_salt_ok):
+            and salt_644_ok and sym_tok_ok and sym_cfg_ok and race_salt_ok and fifo_salt_ok):
         print("OK save-token-safe-import-and-dir")
     else:
         print("FAIL save-token-safe-import-and-dir")
@@ -2533,100 +2772,109 @@ def run_self_test(break_given_name: bool = False) -> int:
         all_passed = False
 
     # 41. unique-temp-and-no-overwrite
-    dest_t41 = os.path.join(fake_root, "CAC-DU-AN", "T41-TEST", "DAU-VAO", "tin-nhan-khach")
-    os.makedirs(dest_t41, exist_ok=True)
-
-    # Tệp tạm của lượt khác mang đúng tên dùng chung kiểu cũ .hop-thu_<giờ>.partial cho giây hiện tại và 2 giây kế
-    now_t41 = datetime.now()
-    old_partials = {}
-    for offset_sec in (0, 1, 2):
-        t_str = (now_t41 + timedelta(seconds=offset_sec)).strftime("%Y%m%d-%H%M%S")
-        fn = os.path.join(dest_t41, f".hop-thu_{t_str}.partial")
-        c_text = f"old partial content {offset_sec}"
-        with open(fn, "w", encoding="utf-8") as f:
-            f.write(c_text)
-        old_partials[fn] = c_text
-
-    orig_t41_link = os.link
-    captured_tmps = []
-    inject_race = False
-    injected_first_dst = None
-    preempted_content = json.dumps({"hoi_thoai": "h_chen_giua", "thoi_gian": "", "ai_noi": "khach", "ma_nguoi": "m_1", "noi_dung": "tin chen giua"}) + "\n"
-
-    def t41_link(src, dst, *args, **kwargs):
-        captured_tmps.append(src)
-        nonlocal inject_race, injected_first_dst
-        if inject_race and injected_first_dst is None:
-            injected_first_dst = dst
-            dst_dir_fd = kwargs.get("dst_dir_fd")
-            if dst_dir_fd is not None:
-                fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=dst_dir_fd)
-                with os.fdopen(fd, "w", encoding="utf-8") as pf:
-                    pf.write(preempted_content)
-        return orig_t41_link(src, dst, *args, **kwargs)
-
+    t41_passed = False
     try:
-        os.link = t41_link
+        dest_t41 = os.path.join(fake_root, "CAC-DU-AN", "T41-TEST", "DAU-VAO", "tin-nhan-khach")
+        os.makedirs(dest_t41, exist_ok=True)
 
-        # Lượt 1
+        # Tệp tạm của lượt khác mang đúng tên dùng chung kiểu cũ .hop-thu_<giờ>.partial cho giây hiện tại và 2 giây kế
+        now_t41 = datetime.now()
+        old_partials = {}
+        for offset_sec in (0, 1, 2):
+            t_str = (now_t41 + timedelta(seconds=offset_sec)).strftime("%Y%m%d-%H%M%S")
+            fn = os.path.join(dest_t41, f".hop-thu_{t_str}.partial")
+            c_text = f"old partial content {offset_sec}"
+            with open(fn, "w", encoding="utf-8") as f:
+                f.write(c_text)
+            old_partials[fn] = c_text
+
+        orig_t41_link = os.link
+        captured_tmps = []
         inject_race = False
-        os.makedirs(os.path.join(fake_root, "CAC-DU-AN", "T41-RUN1", "DAU-VAO", "tin-nhan-khach"), exist_ok=True)
-        res_r1 = run(
-            opener=mock_opener,
-            token=fake_token,
-            salt=fake_salt,
-            root_dir=fake_root,
-            du_an="T41-RUN1",
-            limit=15,
-            api_version=GRAPH_API_VERSION,
-            out=io.StringIO()
+        injected_first_dst = None
+        preempted_content = json.dumps({"hoi_thoai": "h_chen_giua", "thoi_gian": "", "ai_noi": "khach", "ma_nguoi": "m_1", "noi_dung": "tin chen giua"}) + "\n"
+
+        def t41_link(src, dst, *args, **kwargs):
+            captured_tmps.append(src)
+            nonlocal inject_race, injected_first_dst
+            if inject_race and injected_first_dst is None:
+                injected_first_dst = dst
+                dst_dir_fd = kwargs.get("dst_dir_fd")
+                if dst_dir_fd is not None:
+                    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=dst_dir_fd)
+                    with os.fdopen(fd, "w", encoding="utf-8") as pf:
+                        pf.write(preempted_content)
+            return orig_t41_link(src, dst, *args, **kwargs)
+
+        res_r1 = None
+        res_r2 = None
+        try:
+            os.link = t41_link
+
+            # Lượt 1
+            inject_race = False
+            os.makedirs(os.path.join(fake_root, "CAC-DU-AN", "T41-RUN1", "DAU-VAO", "tin-nhan-khach"), exist_ok=True)
+            res_r1 = run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T41-RUN1",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=io.StringIO()
+            )
+
+            # Lượt 2: chen giữa
+            inject_race = True
+            res_r2 = run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T41-TEST",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=io.StringIO()
+            )
+        finally:
+            os.link = orig_t41_link
+
+        tmp1 = captured_tmps[0] if len(captured_tmps) > 0 else ""
+        tmp2 = captured_tmps[1] if len(captured_tmps) > 1 else ""
+
+        pattern_tmp = r"^\.hop-thu_\d{8}-\d{6}_\d+_[0-9a-f]{8}\.partial$"
+        tmps_valid = (
+            bool(re.match(pattern_tmp, tmp1))
+            and bool(re.match(pattern_tmp, tmp2))
+            and (tmp1 != tmp2)
         )
 
-        # Lượt 2: chen giữa
-        inject_race = True
-        res_r2 = run(
-            opener=mock_opener,
-            token=fake_token,
-            salt=fake_salt,
-            root_dir=fake_root,
-            du_an="T41-TEST",
-            limit=15,
-            api_version=GRAPH_API_VERSION,
-            out=io.StringIO()
+        r2_out_file = res_r2.get("out_file", "") if res_r2 else ""
+        r2_suffix_ok = bool(re.search(r"_\d+\.jsonl$", r2_out_file)) and os.path.exists(r2_out_file)
+        preempted_file_path = os.path.join(dest_t41, injected_first_dst) if injected_first_dst else ""
+        preempted_intact = (
+            os.path.exists(preempted_file_path)
+            and open(preempted_file_path, "r", encoding="utf-8").read() == preempted_content
+            and preempted_file_path != r2_out_file
         )
-    finally:
-        os.link = orig_t41_link
 
-    tmp1 = captured_tmps[0] if len(captured_tmps) > 0 else ""
-    tmp2 = captured_tmps[1] if len(captured_tmps) > 1 else ""
+        old_partials_intact = all(
+            os.path.exists(fn) and open(fn, "r", encoding="utf-8").read() == c
+            for fn, c in old_partials.items()
+        )
 
-    pattern_tmp = r"^\.hop-thu_\d{8}-\d{6}_\d+_[0-9a-f]{8}\.partial$"
-    tmps_valid = (
-        bool(re.match(pattern_tmp, tmp1))
-        and bool(re.match(pattern_tmp, tmp2))
-        and (tmp1 != tmp2)
-    )
+        remaining_partials = [
+            f for f in os.listdir(dest_t41)
+            if f.startswith(".hop-thu_") and os.path.join(dest_t41, f) not in old_partials
+        ]
 
-    r2_out_file = res_r2.get("out_file", "")
-    r2_suffix_ok = bool(re.search(r"_\d+\.jsonl$", r2_out_file)) and os.path.exists(r2_out_file)
-    preempted_file_path = os.path.join(dest_t41, injected_first_dst) if injected_first_dst else ""
-    preempted_intact = (
-        os.path.exists(preempted_file_path)
-        and open(preempted_file_path, "r", encoding="utf-8").read() == preempted_content
-        and preempted_file_path != r2_out_file
-    )
+        if tmps_valid and r2_suffix_ok and preempted_intact and old_partials_intact and len(remaining_partials) == 0:
+            t41_passed = True
+    except (SystemExit, Exception):
+        t41_passed = False
 
-    old_partials_intact = all(
-        os.path.exists(fn) and open(fn, "r", encoding="utf-8").read() == c
-        for fn, c in old_partials.items()
-    )
-
-    remaining_partials = [
-        f for f in os.listdir(dest_t41)
-        if f.startswith(".hop-thu_") and os.path.join(dest_t41, f) not in old_partials
-    ]
-
-    if tmps_valid and r2_suffix_ok and preempted_intact and old_partials_intact and len(remaining_partials) == 0:
+    if t41_passed:
         print("OK unique-temp-and-no-overwrite")
     else:
         print("FAIL unique-temp-and-no-overwrite")
@@ -2795,11 +3043,55 @@ def run_self_test(break_given_name: bool = False) -> int:
         os.remove(t44_gi_cda)
     ok_r4, msg_r4, _ = check_project_destination(dest_t44_root, "PROJ")
 
+    # 5. /CAC-DU-AN/*\r\r\n (mẫu còn \r ở đuôi nên không khớp)
+    with open(t44_gi_root, "wb") as f:
+        f.write(b"/CAC-DU-AN/*\r\r\n")
+    if os.path.exists(t44_gi_cda):
+        os.remove(t44_gi_cda)
+    ok_r5, msg_r5, _ = check_project_destination(dest_t44_root, "PROJ")
+
+    # 6. tệp có byte NUL
+    with open(t44_gi_root, "wb") as f:
+        f.write(b"/CAC-DU-AN/*\n\x00")
+    ok_r6, msg_r6, _ = check_project_destination(dest_t44_root, "PROJ")
+
+    # 6b. tệp lồng CAC-DU-AN/.gitignore có byte NUL
+    with open(t44_gi_root, "wb") as f:
+        f.write(b"/CAC-DU-AN/*\n")
+    with open(t44_gi_cda, "wb") as f:
+        f.write(b"*\n\x00")
+    ok_r6b, msg_r6b, _ = check_project_destination(dest_t44_root, "PROJ")
+    if os.path.exists(t44_gi_cda):
+        os.remove(t44_gi_cda)
+
+    # 7. tệp chỉ có BOM (0 mẫu)
+    with open(t44_gi_root, "wb") as f:
+        f.write(b"\xef\xbb\xbf")
+    ok_r7, msg_r7, _ = check_project_destination(dest_t44_root, "PROJ")
+
+    # 8. tệp rỗng
+    with open(t44_gi_root, "wb") as f:
+        f.write(b"")
+    ok_r8, msg_r8, _ = check_project_destination(dest_t44_root, "PROJ")
+
+    # 9. lỗi mở tệp do quyền 000 (câu lỗi nêu đường tệp)
+    with open(t44_gi_root, "wb") as f:
+        f.write(b"/CAC-DU-AN/*\n")
+    os.chmod(t44_gi_root, 0o000)
+    ok_r9, msg_r9, _ = check_project_destination(dest_t44_root, "PROJ")
+    os.chmod(t44_gi_root, 0o644)
+
     refused_ok = (
         (not ok_r1) and "Thư mục CAC-DU-AN chưa được git bỏ qua" in msg_r1
         and (not ok_r2) and "Thư mục CAC-DU-AN chưa được git bỏ qua" in msg_r2
         and (not ok_r3) and "Không đọc được tệp CAC-DU-AN/.gitignore" in msg_r3
         and (not ok_r4) and "Lỗi đọc .gitignore" in msg_r4
+        and (not ok_r5) and "Thư mục CAC-DU-AN chưa được git bỏ qua" in msg_r5
+        and (not ok_r6) and "Lỗi đọc .gitignore" in msg_r6 and "ValueError" in msg_r6
+        and (not ok_r6b) and "Không đọc được tệp CAC-DU-AN/.gitignore" in msg_r6b and "ValueError" in msg_r6b
+        and (not ok_r7) and "Thư mục CAC-DU-AN chưa được git bỏ qua" in msg_r7
+        and (not ok_r8) and "Thư mục CAC-DU-AN chưa được git bỏ qua" in msg_r8
+        and (not ok_r9) and "Lỗi đọc .gitignore" in msg_r9 and t44_gi_root in msg_r9
     )
 
     # 3 ca được nhận
@@ -2847,11 +3139,51 @@ def run_self_test(break_given_name: bool = False) -> int:
                     break
 
     final_pii_clean = (not read_json_err) and (len(all_jsonl_rows) > 0)
+    nested_catches_pii = False
+    nested_clean_passes = False
     if final_pii_clean:
+        def extract_strings(obj):
+            if isinstance(obj, str):
+                yield obj
+            elif isinstance(obj, dict):
+                for v in obj.values():
+                    yield from extract_strings(v)
+            elif isinstance(obj, (list, tuple)):
+                for item in obj:
+                    yield from extract_strings(item)
+
+        def scan_row_pii(row_obj):
+            for s in extract_strings(row_obj):
+                has_p, _ = pii_patterns.scan_pii(s)
+                if has_p:
+                    return True
+            return False
+
+        # Ca kiểm tra đối chứng: bản ghi giả có SĐT giả nằm trong trường lồng không phải noi_dung
+        nested_pii_row = {
+            "id": "msg_001",
+            "noi_dung": "Tin nhan binh thuong khong co so",
+            "meta": {"ghi_chu": "Lien he sdt 0912 345 678 nhe"}
+        }
+        nested_list_pii_row = {
+            "id": "msg_003",
+            "noi_dung": "Tin nhan binh thuong khong co so",
+            "ds": [{"x": "0912 345 678"}]
+        }
+        nested_clean_row = {
+            "id": "msg_002",
+            "noi_dung": "Tin nhan sach",
+            "meta": {"ghi_chu": "Moi thong tin da che [SDT-1]"}
+        }
+
+        nested_catches_pii = (
+            scan_row_pii(nested_pii_row) is True
+            and scan_row_pii(nested_list_pii_row) is True
+        )
+        nested_clean_passes = (scan_row_pii(nested_clean_row) is False)
+
         for r in all_jsonl_rows:
-            nd = r.get("noi_dung", "")
-            has_p, _ = pii_patterns.scan_pii(nd)
-            if has_p:
+            if scan_row_pii(r):
                 final_pii_clean = False
                 break
 
@@ -2865,10 +3197,1000 @@ def run_self_test(break_given_name: bool = False) -> int:
             norm_idempotent = False
             break
 
-    if final_pii_clean and norm_idempotent:
+    if final_pii_clean and norm_idempotent and nested_catches_pii and nested_clean_passes:
         print("OK final-content-has-no-detectable-pii")
     else:
         print("FAIL final-content-has-no-detectable-pii")
+        all_passed = False
+
+    # 45. post-publish-error-handled
+    dest_t45 = os.path.join(fake_root, "CAC-DU-AN", "T45-TEST", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t45, exist_ok=True)
+    t45_out = io.StringIO()
+    t45_exit = None
+    partial_ino_45 = None
+    partial_dev_45 = None
+
+    orig_unlink_45 = os.unlink
+    def injected_unlink(path, *args, **kwargs):
+        nonlocal partial_ino_45, partial_dev_45
+        base_n = os.path.basename(path) if isinstance(path, str) else ""
+        if base_n.startswith(".hop-thu_") and base_n.endswith(".partial"):
+            try:
+                st_p = os.stat(os.path.join(dest_t45, base_n))
+                partial_ino_45 = st_p.st_ino
+                partial_dev_45 = st_p.st_dev
+            except Exception:
+                pass
+            raise OSError("Simulated unlink failure after publish")
+        return orig_unlink_45(path, *args, **kwargs)
+
+    try:
+        os.unlink = injected_unlink
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T45-TEST",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t45_out
+            )
+        except SystemExit as se:
+            t45_exit = se.code
+        except Exception:
+            t45_exit = 99
+    finally:
+        os.unlink = orig_unlink_45
+
+    out_val_45 = t45_out.getvalue()
+    published_jsonls = [f for f in os.listdir(dest_t45) if f.startswith("hop-thu_") and f.endswith(".jsonl")]
+    remaining_partials_45 = [f for f in os.listdir(dest_t45) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+
+    # Trích xuất đường dẫn được báo từ out_val_45
+    reported_path_45 = ""
+    for line in out_val_45.splitlines():
+        if "Đã lưu kết quả tại" in line:
+            parts = line.split("Đã lưu kết quả tại", 1)[1].split(". Lỗi sau khi lưu:", 1)
+            reported_path_45 = parts[0].strip()
+            break
+
+    reported_valid_45 = False
+    reported_same_dev_ino_45 = False
+    reported_perm_45 = False
+    if reported_path_45 and os.path.exists(reported_path_45):
+        try:
+            st_rep = os.stat(reported_path_45)
+            reported_same_dev_ino_45 = (
+                partial_ino_45 is not None
+                and partial_dev_45 is not None
+                and (st_rep.st_dev, st_rep.st_ino) == (partial_dev_45, partial_ino_45)
+            )
+            reported_perm_45 = ((st_rep.st_mode & 0o777) == 0o600)
+            with open(reported_path_45, "r", encoding="utf-8") as rf:
+                rows_45 = [json.loads(l) for l in rf if l.strip()]
+                reported_valid_45 = (
+                    len(rows_45) == 4
+                    and all(bool(r.get("noi_dung")) and bool(r.get("hoi_thoai")) and bool(r.get("ma_nguoi")) for r in rows_45)
+                )
+        except Exception:
+            reported_valid_45 = False
+
+    t45_ok = (
+        t45_exit == 0
+        and "Đã lưu kết quả tại" in out_val_45
+        and len(published_jsonls) == 1
+        and len(remaining_partials_45) == 1
+        and remaining_partials_45[0] in out_val_45
+        and reported_path_45 == os.path.join(dest_t45, published_jsonls[0])
+        and reported_same_dev_ino_45
+        and reported_perm_45
+        and reported_valid_45
+    )
+    if t45_ok:
+        print("OK post-publish-error-handled")
+    else:
+        print("FAIL post-publish-error-handled")
+        all_passed = False
+
+    # 46. existing-salt-validation
+    fake_st_home_t46 = os.path.join(save_tok_dir_root, "home-t46")
+    cfg_t46 = os.path.join(fake_st_home_t46, ".config", "opc-business-harness")
+    os.makedirs(cfg_t46, exist_ok=True)
+    salt_t46 = os.path.join(cfg_t46, "hash-salt")
+    tok_t46 = os.path.join(cfg_t46, "meta-page-token")
+
+    # Ca 1: Muối 16 byte bị từ chối, chìa cũ (nếu có) được giữ nguyên, không công bố chìa mới
+    with open(salt_t46, "wb") as sf:
+        sf.write(b"1" * 16)
+    os.chmod(salt_t46, 0o600)
+    with open(tok_t46, "w", encoding="utf-8") as tf:
+        tf.write("old_token_content_preserved")
+    os.chmod(tok_t46, 0o600)
+
+    t46_16_exit = None
+    t46_16_out = io.StringIO()
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        with contextlib.redirect_stdout(t46_16_out), contextlib.redirect_stderr(t46_16_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_16_exit = se.code
+    except Exception:
+        t46_16_exit = 99
+    finally:
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    t46_16_tok_kept = False
+    if os.path.exists(tok_t46):
+        with open(tok_t46, "r", encoding="utf-8") as tf:
+            t46_16_tok_kept = (tf.read() == "old_token_content_preserved")
+
+    t46_16_ok = (
+        t46_16_exit == 1
+        and t46_16_tok_kept
+        and "Tệp muối có sẵn không hợp lệ:" in t46_16_out.getvalue()
+        and "quá ngắn" in t46_16_out.getvalue()
+        and "Chưa lưu chìa. Đổi tên tệp muối hỏng rồi chạy lại." in t46_16_out.getvalue()
+    )
+
+    # Ca 1b: Muối 33 byte bị từ chối ("dài hơn 32 byte"), chìa cũ được giữ nguyên
+    with open(salt_t46, "wb") as sf:
+        sf.write(b"2" * 33)
+    os.chmod(salt_t46, 0o600)
+
+    t46_33_exit = None
+    t46_33_out = io.StringIO()
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        with contextlib.redirect_stdout(t46_33_out), contextlib.redirect_stderr(t46_33_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_33_exit = se.code
+    except Exception:
+        t46_33_exit = 99
+    finally:
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    t46_33_tok_kept = False
+    if os.path.exists(tok_t46):
+        with open(tok_t46, "r", encoding="utf-8") as tf:
+            t46_33_tok_kept = (tf.read() == "old_token_content_preserved")
+
+    t46_33_ok = (
+        t46_33_exit == 1
+        and t46_33_tok_kept
+        and "Tệp muối có sẵn không hợp lệ:" in t46_33_out.getvalue()
+        and "dài hơn 32 byte" in t46_33_out.getvalue()
+    )
+
+    # Ca 1c: Muối có st_nlink > 1 (hard link) bị từ chối ("nhiều tên liên kết"), không gọi muối hỏng, giữ chìa cũ, giữ nguyên 2 tên
+    with open(salt_t46, "wb") as sf:
+        sf.write(b"H" * 32)
+    os.chmod(salt_t46, 0o600)
+    salt_t46_extra = salt_t46 + ".extra"
+    if os.path.exists(salt_t46_extra):
+        os.remove(salt_t46_extra)
+    os.link(salt_t46, salt_t46_extra)
+
+    t46_nlink_exit = None
+    t46_nlink_out = io.StringIO()
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        with contextlib.redirect_stdout(t46_nlink_out), contextlib.redirect_stderr(t46_nlink_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_nlink_exit = se.code
+    except Exception:
+        t46_nlink_exit = 99
+    finally:
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    t46_nlink_tok_kept = False
+    if os.path.exists(tok_t46):
+        with open(tok_t46, "r", encoding="utf-8") as tf:
+            t46_nlink_tok_kept = (tf.read() == "old_token_content_preserved")
+
+    st_salt_orig = os.stat(salt_t46)
+    st_salt_extra = os.stat(salt_t46_extra)
+    with open(salt_t46, "rb") as sf1, open(salt_t46_extra, "rb") as sf2:
+        salt_bytes_1 = sf1.read()
+        salt_bytes_2 = sf2.read()
+
+    t46_nlink_ok = (
+        t46_nlink_exit == 1
+        and t46_nlink_tok_kept
+        and "Tệp muối đang có nhiều tên liên kết (có thể một lượt lưu khác chưa dọn xong). Chưa lưu chìa. Đợi một lúc rồi chạy lại; không đổi tên tệp muối." in t46_nlink_out.getvalue()
+        and "muối hỏng" not in t46_nlink_out.getvalue()
+        and salt_bytes_1 == b"H" * 32
+        and salt_bytes_2 == b"H" * 32
+        and (st_salt_orig.st_mode & 0o777) == 0o600
+        and (st_salt_extra.st_mode & 0o777) == 0o600
+    )
+
+    if os.path.exists(salt_t46_extra):
+        os.remove(salt_t46_extra)
+
+    # Ca 1c-retry: Muối có st_nlink > 1 tạm thời rồi hết (sau 0.1s dọn liên kết thừa) -> retry thành công
+    with open(salt_t46, "wb") as sf:
+        sf.write(b"R" * 32)
+    os.chmod(salt_t46, 0o600)
+    salt_t46_retry_extra = salt_t46 + ".retry_extra"
+    if os.path.exists(salt_t46_retry_extra):
+        os.remove(salt_t46_retry_extra)
+    os.link(salt_t46, salt_t46_retry_extra)
+
+    def unlink_extra_async():
+        time.sleep(0.1)
+        if os.path.exists(salt_t46_retry_extra):
+            try:
+                os.remove(salt_t46_retry_extra)
+            except Exception:
+                pass
+
+    t46_retry_exit = 0
+    t46_retry_out = io.StringIO()
+    th_retry = threading.Thread(target=unlink_extra_async)
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        th_retry.start()
+        with contextlib.redirect_stdout(t46_retry_out), contextlib.redirect_stderr(t46_retry_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_retry_exit = se.code
+    except Exception:
+        t46_retry_exit = 99
+    finally:
+        th_retry.join()
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+        if os.path.exists(salt_t46_retry_extra):
+            try:
+                os.remove(salt_t46_retry_extra)
+            except Exception:
+                pass
+
+    t46_retry_tok_saved = False
+    if os.path.exists(tok_t46):
+        with open(tok_t46, "r", encoding="utf-8") as tf:
+            t46_retry_tok_saved = (tf.read() == fake_token)
+
+    t46_retry_ok = (
+        t46_retry_exit == 0
+        and t46_retry_tok_saved
+        and "dùng muối có sẵn" in t46_retry_out.getvalue()
+    )
+
+    # Ca 1d: Thua liên kết khi muối có sẵn bị hỏng (16 byte), chạy qua save_token.main() thật
+    if os.path.exists(salt_t46):
+        os.remove(salt_t46)
+    with open(tok_t46, "w", encoding="utf-8") as tf:
+        tf.write("old_token_content_preserved")
+    os.chmod(tok_t46, 0o600)
+
+    orig_os_link = os.link
+    def mock_link_race_bad(src, dst, *args, **kwargs):
+        # Mô phỏng tiến trình khác thắng cuộc nhưng ghi muối hỏng 16 bytes vào salt_file
+        with open(dst, "wb") as bad_sf:
+            bad_sf.write(b"X" * 16)
+        os.chmod(dst, 0o600)
+        raise FileExistsError("Simulated race: another process created bad salt file first")
+
+    t46_race_exit = None
+    t46_race_out = io.StringIO()
+    try:
+        os.link = mock_link_race_bad
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        with contextlib.redirect_stdout(t46_race_out), contextlib.redirect_stderr(t46_race_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_race_exit = se.code
+    except Exception:
+        t46_race_exit = 99
+    finally:
+        os.link = orig_os_link
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    t46_race_tok_kept = False
+    if os.path.exists(tok_t46):
+        with open(tok_t46, "r", encoding="utf-8") as tf:
+            t46_race_tok_kept = (tf.read() == "old_token_content_preserved")
+
+    t46_race_bad_ok = (
+        t46_race_exit == 1
+        and t46_race_tok_kept
+        and "Tệp muối có sẵn không hợp lệ:" in t46_race_out.getvalue()
+        and "quá ngắn" in t46_race_out.getvalue()
+        and "Chưa lưu chìa. Đổi tên tệp muối hỏng rồi chạy lại." in t46_race_out.getvalue()
+    )
+
+    # Xoá token cũ để test đối chứng dương
+    if os.path.exists(tok_t46):
+        os.remove(tok_t46)
+
+    # Đối chứng dương: Muối 32 byte quyền 600 lưu thành công
+    with open(salt_t46, "wb") as sf:
+        sf.write(b"3" * 32)
+    os.chmod(salt_t46, 0o600)
+    if os.path.exists(tok_t46):
+        os.remove(tok_t46)
+
+    t46_pos_exit = 0
+    t46_pos_out = io.StringIO()
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        with contextlib.redirect_stdout(t46_pos_out), contextlib.redirect_stderr(t46_pos_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_pos_exit = se.code
+    except Exception:
+        t46_pos_exit = 99
+    finally:
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    t46_pos_ok = (
+        t46_pos_exit == 0
+        and os.path.exists(tok_t46)
+        and "dùng muối có sẵn" in t46_pos_out.getvalue()
+    )
+
+    # Ca 3: Muối 32 byte quyền lỏng (644) được siết về 600, in thông báo, lưu thành công
+    with open(salt_t46, "wb") as sf:
+        sf.write(b"4" * 32)
+    os.chmod(salt_t46, 0o644)
+    if os.path.exists(tok_t46):
+        os.remove(tok_t46)
+
+    t46_tight_exit = 0
+    t46_tight_out = io.StringIO()
+    try:
+        sys.stdin = io.StringIO()
+        setattr(sys.stdin, "isatty", lambda: True)
+        os.environ["HOME"] = fake_st_home_t46
+        getpass.getpass = lambda prompt="": fake_token
+        with contextlib.redirect_stdout(t46_tight_out), contextlib.redirect_stderr(t46_tight_out):
+            save_token_mod.main()
+    except SystemExit as se:
+        t46_tight_exit = se.code
+    except Exception:
+        t46_tight_exit = 99
+    finally:
+        sys.stdin = orig_stdin
+        getpass.getpass = orig_getpass
+        if orig_home is not None:
+            os.environ["HOME"] = orig_home
+        elif "HOME" in os.environ:
+            del os.environ["HOME"]
+
+    salt_mode_t46 = stat.S_IMODE(os.stat(salt_t46).st_mode)
+    t46_tight_ok = (
+        t46_tight_exit == 0
+        and os.path.exists(tok_t46)
+        and "Đã siết quyền tệp muối về 600." in t46_tight_out.getvalue()
+        and "dùng muối có sẵn" in t46_tight_out.getvalue()
+        and salt_mode_t46 == 0o600
+    )
+
+    if t46_16_ok and t46_33_ok and t46_nlink_ok and t46_retry_ok and t46_race_bad_ok and t46_pos_ok and t46_tight_ok:
+        print("OK existing-salt-validation")
+    else:
+        print("FAIL existing-salt-validation")
+        all_passed = False
+
+    # 47. post-publish-interrupt-handled
+    dest_t47 = os.path.join(fake_root, "CAC-DU-AN", "T47-TEST", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47, exist_ok=True)
+    t47_out = io.StringIO()
+    t47_exit = None
+    partial_ino_47 = None
+
+    orig_unlink_47 = os.unlink
+    orig_close_47 = os.close
+    orig_open_47 = os.open
+
+    # Ca 1: Ngắt khi unlink -> mã thoát 130, kết quả cùng inode với tệp tạm, tệp tạm còn
+    def injected_unlink_47(path, *args, **kwargs):
+        nonlocal partial_ino_47
+        base = os.path.basename(path) if isinstance(path, (str, bytes)) else str(path)
+        if ".partial" in str(base):
+            try:
+                partial_ino_47 = os.stat(os.path.join(dest_t47, base)).st_ino
+            except Exception:
+                pass
+            raise KeyboardInterrupt()
+        return orig_unlink_47(path, *args, **kwargs)
+
+    try:
+        os.unlink = injected_unlink_47
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-TEST",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_out
+            )
+        except SystemExit as se:
+            t47_exit = se.code
+        except Exception:
+            t47_exit = 99
+    finally:
+        os.unlink = orig_unlink_47
+
+    out_val_47 = t47_out.getvalue()
+    published_jsonls_47 = [f for f in os.listdir(dest_t47) if f.startswith("hop-thu_") and f.endswith(".jsonl")]
+    remaining_partials_47 = [f for f in os.listdir(dest_t47) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+
+    # Trích xuất đường dẫn được báo từ out_val_47
+    reported_path_47 = ""
+    for line in out_val_47.splitlines():
+        if "Đã lưu kết quả tại" in line:
+            # Format: Đã lưu kết quả tại <path>. Lỗi sau khi lưu: ...
+            parts = line.split("Đã lưu kết quả tại", 1)[1].split(". Lỗi sau khi lưu:", 1)
+            reported_path_47 = parts[0].strip()
+            break
+
+    c1_valid = False
+    c1_same_ino = False
+    if reported_path_47 and os.path.exists(reported_path_47):
+        try:
+            c1_same_ino = (partial_ino_47 is not None and os.stat(reported_path_47).st_ino == partial_ino_47)
+            with open(reported_path_47, "r", encoding="utf-8") as rf:
+                rows_47 = [json.loads(l) for l in rf if l.strip()]
+                c1_valid = (len(rows_47) > 0 and bool(rows_47[0].get("noi_dung")))
+        except Exception:
+            c1_valid = False
+
+    t47_c1_ok = (
+        t47_exit == 130
+        and "Đã lưu kết quả tại" in out_val_47
+        and "Lỗi sau khi lưu: KeyboardInterrupt" in out_val_47
+        and len(published_jsonls_47) == 1
+        and len(remaining_partials_47) == 1
+        and remaining_partials_47[0] in out_val_47
+        and reported_path_47 == os.path.join(dest_t47, published_jsonls_47[0])
+        and c1_same_ino
+        and c1_valid
+    )
+
+    # Ca 2: Ngắt sau link (KeyboardInterrupt lúc đóng dest_fd) VÀ unlink bị OSError
+    # -> KeyboardInterrupt (130) thắng OSError (0), mã thoát 130, thông báo có tên tệp .partial
+    dest_t47_c2 = os.path.join(fake_root, "CAC-DU-AN", "T47-C2", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c2, exist_ok=True)
+    t47_c2_out = io.StringIO()
+    t47_c2_exit = None
+    unlink_called_c2 = False
+
+    def injected_unlink_c2(path, *args, **kwargs):
+        nonlocal unlink_called_c2
+        base = os.path.basename(path) if isinstance(path, (str, bytes)) else str(path)
+        if ".partial" in str(base):
+            unlink_called_c2 = True
+            raise OSError("Simulated unlink failure")
+        return orig_unlink_47(path, *args, **kwargs)
+
+    def injected_close_c2(fd):
+        orig_close_47(fd)
+        if unlink_called_c2:
+            raise KeyboardInterrupt("Simulated interrupt when closing dest_fd")
+
+    try:
+        os.unlink = injected_unlink_c2
+        os.close = injected_close_c2
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C2",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c2_out
+            )
+        except SystemExit as se:
+            t47_c2_exit = se.code
+        except Exception:
+            t47_c2_exit = 99
+    finally:
+        os.unlink = orig_unlink_47
+        os.close = orig_close_47
+
+    out_c2 = t47_c2_out.getvalue()
+    published_c2 = [f for f in os.listdir(dest_t47_c2) if f.startswith("hop-thu_") and f.endswith(".jsonl")]
+    partials_c2 = [f for f in os.listdir(dest_t47_c2) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+
+    t47_c2_ok = (
+        t47_c2_exit == 130
+        and "Đã lưu kết quả tại" in out_c2
+        and "Lỗi sau khi lưu: KeyboardInterrupt" in out_c2
+        and len(published_c2) == 1
+        and len(partials_c2) == 1
+        and partials_c2[0] in out_c2
+    )
+
+    # Ca 3: SystemExit(7) sau link (lúc đóng dest_fd) VÀ unlink bị OSError
+    # -> SystemExit(7) thắng OSError (0), mã thoát 7, thông báo có tên tệp .partial
+    dest_t47_c3 = os.path.join(fake_root, "CAC-DU-AN", "T47-C3", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c3, exist_ok=True)
+    t47_c3_out = io.StringIO()
+    t47_c3_exit = None
+    unlink_called_c3 = False
+
+    def injected_unlink_c3(path, *args, **kwargs):
+        nonlocal unlink_called_c3
+        base = os.path.basename(path) if isinstance(path, (str, bytes)) else str(path)
+        if ".partial" in str(base):
+            unlink_called_c3 = True
+            raise OSError("Simulated unlink failure")
+        return orig_unlink_47(path, *args, **kwargs)
+
+    def injected_close_c3(fd):
+        orig_close_47(fd)
+        if unlink_called_c3:
+            sys.exit(7)
+
+    try:
+        os.unlink = injected_unlink_c3
+        os.close = injected_close_c3
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C3",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c3_out
+            )
+        except SystemExit as se:
+            t47_c3_exit = se.code
+        except Exception:
+            t47_c3_exit = 99
+    finally:
+        os.unlink = orig_unlink_47
+        os.close = orig_close_47
+
+    out_c3 = t47_c3_out.getvalue()
+    published_c3 = [f for f in os.listdir(dest_t47_c3) if f.startswith("hop-thu_") and f.endswith(".jsonl")]
+    partials_c3 = [f for f in os.listdir(dest_t47_c3) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+
+    t47_c3_ok = (
+        t47_c3_exit == 7
+        and "Đã lưu kết quả tại" in out_c3
+        and "Lỗi sau khi lưu: SystemExit(7)" in out_c3
+        and len(published_c3) == 1
+        and len(partials_c3) == 1
+        and partials_c3[0] in out_c3
+    )
+
+    # Ca 4a: Khôi phục bằng inode: ngắt ngay sau khi link thành công VÀ unlink tệp tạm bị OSError
+    # -> Khôi phục nhận đúng vì trùng inode; lỗi dọn tệp tạm không che ngắt (mã thoát 130), có thông báo "Đã lưu kết quả tại" kèm cảnh báo tệp .partial
+    dest_t47_c4a = os.path.join(fake_root, "CAC-DU-AN", "T47-C4A", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c4a, exist_ok=True)
+    t47_c4a_out = io.StringIO()
+    t47_c4a_exit = None
+
+    orig_link_47 = os.link
+    orig_unlink_47 = os.unlink
+
+    def injected_link_c4a(src, dst, *args, **kwargs):
+        orig_link_47(src, dst, *args, **kwargs)
+        raise KeyboardInterrupt("Simulated interrupt right after link")
+
+    def injected_unlink_c4a(path, *args, **kwargs):
+        base = os.path.basename(path) if isinstance(path, (str, bytes)) else str(path)
+        if ".partial" in str(base):
+            raise OSError("Simulated unlink failure during recovery")
+        return orig_unlink_47(path, *args, **kwargs)
+
+    try:
+        os.link = injected_link_c4a
+        os.unlink = injected_unlink_c4a
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C4A",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c4a_out
+            )
+        except SystemExit as se:
+            t47_c4a_exit = se.code
+        except Exception:
+            t47_c4a_exit = 99
+    finally:
+        os.link = orig_link_47
+        os.unlink = orig_unlink_47
+
+    out_c4a = t47_c4a_out.getvalue()
+    published_c4a = [f for f in os.listdir(dest_t47_c4a) if f.startswith("hop-thu_") and f.endswith(".jsonl")]
+    partials_c4a = [f for f in os.listdir(dest_t47_c4a) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+    t47_c4a_ok = (
+        t47_c4a_exit == 130
+        and "Đã lưu kết quả tại" in out_c4a
+        and len(published_c4a) == 1
+        and len(partials_c4a) == 1
+        and partials_c4a[0] in out_c4a
+    )
+
+    # Ca 4b: Khác inode: Tệp cùng tên có sẵn nhưng link bị ngắt trước khi link (khác inode)
+    # -> Code chuẩn so inode từ chối nhận nhầm; giữ nguyên tệp lạ, dọn tệp tạm, không nhận nhầm trên cả out và stderr dự phòng
+    dest_t47_c4b = os.path.join(fake_root, "CAC-DU-AN", "T47-C4B", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c4b, exist_ok=True)
+    t47_c4b_out = io.StringIO()
+    t47_c4b_stderr = io.StringIO()
+    t47_c4b_exit = None
+
+    foreign_cand_path = None
+    def injected_link_c4b(src, dst, *args, **kwargs):
+        nonlocal foreign_cand_path
+        foreign_cand_path = dst if os.path.isabs(dst) else os.path.join(dest_t47_c4b, dst)
+        with open(foreign_cand_path, "w", encoding="utf-8") as f:
+            f.write("foreign content\n")
+        raise KeyboardInterrupt("Simulated interrupt before link, foreign file exists")
+
+    orig_sys_stderr_47 = sys.__stderr__
+    try:
+        sys.__stderr__ = t47_c4b_stderr
+        os.link = injected_link_c4b
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C4B",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c4b_out
+            )
+        except SystemExit as se:
+            t47_c4b_exit = se.code
+        except Exception:
+            t47_c4b_exit = 99
+    finally:
+        sys.__stderr__ = orig_sys_stderr_47
+        os.link = orig_link_47
+
+    out_c4b = t47_c4b_out.getvalue()
+    err_c4b = t47_c4b_stderr.getvalue()
+    foreign_content_preserved = False
+    if foreign_cand_path and os.path.exists(foreign_cand_path):
+        with open(foreign_cand_path, "r", encoding="utf-8") as ff:
+            foreign_content_preserved = (ff.read() == "foreign content\n")
+
+    partials_c4b = [f for f in os.listdir(dest_t47_c4b) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+
+    t47_c4b_ok = (
+        t47_c4b_exit == 130
+        and "Đã lưu kết quả tại" not in out_c4b
+        and "Đã lưu kết quả tại" not in err_c4b
+        and foreign_content_preserved
+        and len(partials_c4b) == 0
+    )
+
+    # Ca 5 (B.7.1 Lịch 1): Dọn dẹp ném KeyboardInterrupt (quyết định 130), out.write khi in cảnh báo ném SystemExit(0)
+    # -> Ngoại lệ in SystemExit(0) KHÔNG được hạ quyết định ngắt, mã thoát vẫn là 130
+    dest_t47_c5 = os.path.join(fake_root, "CAC-DU-AN", "T47-C5", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c5, exist_ok=True)
+    t47_c5_exit = None
+
+    class BrokenOutC5(io.StringIO):
+        def write(self, s):
+            if "Đã lưu kết quả tại" in str(s):
+                raise SystemExit(0)
+            return super().write(s)
+
+    t47_c5_out = BrokenOutC5()
+    t47_c5_stderr = io.StringIO()
+    def injected_unlink_c5(path, *args, **kwargs):
+        base = os.path.basename(path) if isinstance(path, (str, bytes)) else str(path)
+        if ".partial" in str(base):
+            raise KeyboardInterrupt("Simulated cleanup interrupt")
+        return orig_unlink_47(path, *args, **kwargs)
+
+    orig_sys_stderr_c5 = sys.__stderr__
+    try:
+        sys.__stderr__ = t47_c5_stderr
+        os.unlink = injected_unlink_c5
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C5",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c5_out
+            )
+        except SystemExit as se:
+            t47_c5_exit = se.code
+        except Exception:
+            t47_c5_exit = 99
+    finally:
+        sys.__stderr__ = orig_sys_stderr_c5
+        os.unlink = orig_unlink_47
+
+    t47_c5_ok = (t47_c5_exit == 130)
+
+    # Ca 6 (B.7.1 Lịch 2): Dọn dẹp ném OSError, out.write ném SystemExit(7), sys.__stderr__.write ném KeyboardInterrupt
+    # -> Ngắt phát sinh tại stderr thắng SystemExit(7) của out, mã thoát là 130
+    dest_t47_c6 = os.path.join(fake_root, "CAC-DU-AN", "T47-C6", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c6, exist_ok=True)
+    t47_c6_exit = None
+
+    class BrokenOutC6(io.StringIO):
+        def write(self, s):
+            if "Đã lưu kết quả tại" in str(s):
+                raise SystemExit(7)
+            return super().write(s)
+
+    class BrokenStderrC6(io.StringIO):
+        def write(self, s):
+            if "Đã lưu kết quả tại" in str(s):
+                raise KeyboardInterrupt("Simulated stderr interrupt")
+            return super().write(s)
+
+    t47_c6_out = BrokenOutC6()
+    t47_c6_stderr = BrokenStderrC6()
+
+    def injected_unlink_c6(path, *args, **kwargs):
+        base = os.path.basename(path) if isinstance(path, (str, bytes)) else str(path)
+        if ".partial" in str(base):
+            raise OSError("Simulated unlink failure")
+        return orig_unlink_47(path, *args, **kwargs)
+
+    orig_sys_stderr_c6 = sys.__stderr__
+    try:
+        sys.__stderr__ = t47_c6_stderr
+        os.unlink = injected_unlink_c6
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C6",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c6_out
+            )
+        except SystemExit as se:
+            t47_c6_exit = se.code
+        except Exception:
+            t47_c6_exit = 99
+    finally:
+        sys.__stderr__ = orig_sys_stderr_c6
+        os.unlink = orig_unlink_47
+
+    t47_c6_ok = (t47_c6_exit == 130)
+
+    # Ca 7 (B.7.2 Lịch 1): os.link ném KeyboardInterrupt trước khi tạo đích, os.stat khôi phục ném KeyboardInterrupt lần hai
+    # -> Nhờ try/finally bao quanh đối chiếu inode, bước cleanup tệp tạm vẫn chạy sạch sẽ, mã thoát 130
+    dest_t47_c7 = os.path.join(fake_root, "CAC-DU-AN", "T47-C7", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c7, exist_ok=True)
+    t47_c7_out = io.StringIO()
+    t47_c7_exit = None
+
+    orig_stat_47 = os.stat
+    def injected_link_c7(src, dst, *args, **kwargs):
+        raise KeyboardInterrupt("Simulated link interrupt before dest created")
+
+    def injected_stat_c7(path, *args, **kwargs):
+        if "hop-thu_" in str(path) and "T47-C7" in str(path):
+            raise KeyboardInterrupt("Simulated stat interrupt during recovery")
+        return orig_stat_47(path, *args, **kwargs)
+
+    try:
+        os.link = injected_link_c7
+        os.stat = injected_stat_c7
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C7",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c7_out
+            )
+        except SystemExit as se:
+            t47_c7_exit = se.code
+        except Exception:
+            t47_c7_exit = 99
+    finally:
+        os.link = orig_link_47
+        os.stat = orig_stat_47
+
+    partials_c7 = [f for f in os.listdir(dest_t47_c7) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+    t47_c7_ok = (t47_c7_exit == 130 and len(partials_c7) == 0)
+
+    # Ca 8 (B.7.2 Biến thể): os.link ném KeyboardInterrupt, os.stat khôi phục ném SystemExit(7)
+    # -> Ngắt ban đầu từ link thắng SystemExit(7) từ stat (mã thoát 130), tệp tạm được dọn sạch
+    dest_t47_c8 = os.path.join(fake_root, "CAC-DU-AN", "T47-C8", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c8, exist_ok=True)
+    t47_c8_out = io.StringIO()
+    t47_c8_exit = None
+
+    def injected_link_c8(src, dst, *args, **kwargs):
+        raise KeyboardInterrupt("Simulated link interrupt before dest created")
+
+    def injected_stat_c8(path, *args, **kwargs):
+        if "hop-thu_" in str(path) and "T47-C8" in str(path):
+            raise SystemExit(7)
+        return orig_stat_47(path, *args, **kwargs)
+
+    try:
+        os.link = injected_link_c8
+        os.stat = injected_stat_c8
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root,
+                du_an="T47-C8",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c8_out
+            )
+        except SystemExit as se:
+            t47_c8_exit = se.code
+        except Exception:
+            t47_c8_exit = 99
+    finally:
+        os.link = orig_link_47
+        os.stat = orig_stat_47
+
+    partials_c8 = [f for f in os.listdir(dest_t47_c8) if f.startswith(".hop-thu_") and f.endswith(".partial")]
+    t47_c8_ok = (t47_c8_exit == 130 and len(partials_c8) == 0)
+
+    # Ca 9: Ca DƯƠNG dự phòng lọc chìa: out.write hỏng thật sự, cảnh báo đi qua sys.__stderr__ và đường dẫn gốc chứa fake_token được lọc sạch
+    fake_root_t47_c9 = os.path.join(test_logs_dir, f"path-with-{fake_token}")
+    dest_t47_c9 = os.path.join(fake_root_t47_c9, "CAC-DU-AN", "T47-C9", "DAU-VAO", "tin-nhan-khach")
+    os.makedirs(dest_t47_c9, exist_ok=True)
+    with open(os.path.join(fake_root_t47_c9, ".gitignore"), "w", encoding="utf-8") as f:
+        f.write("# ignore\n/CAC-DU-AN/*\n")
+    t47_c9_exit = None
+
+    class BrokenOutC9(io.StringIO):
+        def write(self, s):
+            raise OSError("Simulated broken out stream")
+
+    t47_c9_out = BrokenOutC9()
+    t47_c9_stderr = io.StringIO()
+
+    orig_sys_stderr_c9 = sys.__stderr__
+    try:
+        sys.__stderr__ = t47_c9_stderr
+        try:
+            run(
+                opener=mock_opener,
+                token=fake_token,
+                salt=fake_salt,
+                root_dir=fake_root_t47_c9,
+                du_an="T47-C9",
+                limit=15,
+                api_version=GRAPH_API_VERSION,
+                out=t47_c9_out
+            )
+        except SystemExit as se:
+            t47_c9_exit = se.code
+        except Exception:
+            t47_c9_exit = 99
+    finally:
+        sys.__stderr__ = orig_sys_stderr_c9
+
+    err_c9_val = t47_c9_stderr.getvalue()
+    t47_c9_ok = (
+        t47_c9_exit == 0
+        and "Đã lưu kết quả tại" in err_c9_val
+        and fake_token not in err_c9_val
+        and token_like_dynamic not in err_c9_val
+    )
+
+    t47_ok = (
+        t47_c1_ok and t47_c2_ok and t47_c3_ok and t47_c4a_ok and t47_c4b_ok
+        and t47_c5_ok and t47_c6_ok and t47_c7_ok and t47_c8_ok and t47_c9_ok
+    )
+    if t47_ok:
+        print("OK post-publish-interrupt-handled")
+    else:
+        print("FAIL post-publish-interrupt-handled")
+        all_passed = False
+
+    # Bổ sung kiểm tra token giả không xuất hiện trong toàn bộ các buffer mới và stderr dự phòng (phép 13 / B.5)
+    extra_new_buffers = [
+        fifo_out,
+        salt_ba_run_out,
+        t45_out,
+        t46_16_out,
+        t46_33_out,
+        t46_nlink_out,
+        t46_retry_out,
+        t46_race_out,
+        t46_pos_out,
+        t46_tight_out,
+        t47_out,
+        t47_c2_out,
+        t47_c3_out,
+        t47_c4a_out,
+        t47_c4b_out,
+        t47_c4b_stderr,
+        t47_c5_out,
+        t47_c5_stderr,
+        t47_c6_out,
+        t47_c6_stderr,
+        t47_c7_out,
+        t47_c8_out,
+        t47_c9_out,
+        t47_c9_stderr
+    ]
+    leak_detected = any(
+        (fake_token in b.getvalue() or token_like_dynamic in b.getvalue())
+        for b in extra_new_buffers if b is not None
+    )
+    if leak_detected:
+        print("FAIL token-leaked-in-new-buffers")
         all_passed = False
 
     shutil.rmtree(test_logs_dir, ignore_errors=True)
@@ -2927,6 +4249,10 @@ def main():
             limit=limit,
             api_version=api_ver
         )
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        sys.exit(130)
     except Exception as e:
         say(f"lỗi nội bộ: {type(e).__name__}")
         sys.exit(1)
