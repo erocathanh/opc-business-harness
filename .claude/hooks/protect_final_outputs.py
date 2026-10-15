@@ -2,6 +2,7 @@
 """Hook 4: protect_final_outputs.py
 Bảo vệ các đầu ra đã chốt trong DAU-RA/, tệp _final, dự án mẫu DU-AN-MAU-SU-THAT và tệp nhật ký.
 Tuân thủ đầy đủ kết quả rà soát an toàn chuyên sâu (review 30/09/2026).
+Giới hạn đã biết: os.rename và shutil.move trong python3 -c chưa xét.
 """
 
 import sys
@@ -15,7 +16,62 @@ if HOOKS_DIR not in sys.path:
 
 import bash_parser
 
+try:
+    import harness_layout as layout
+except ImportError:
+    import layout
+
+try:
+    import find_root
+except ImportError:
+    import office_root as find_root
+
 HOOK_NAME = "protect_final_outputs"
+
+def get_sample_labels(rel_path: str):
+    parts = [p for p in rel_path.replace('\\', '/').split('/') if p and p != '.']
+    if len(parts) >= 2:
+        return f"{parts[0]}/{parts[1]}", parts[1]
+    return f"{layout.OPC_PROJECTS_DIR}/{layout.OPC_SAMPLE_GROUND_TRUTH_DIR}", layout.OPC_SAMPLE_GROUND_TRUTH_DIR
+
+
+def get_outputs_labels(rel_path: str):
+    parts = [p for p in rel_path.replace('\\', '/').split('/') if p and p != '.']
+    is_en = len(parts) >= 1 and parts[0].lower() == layout.PROJECTS_DIR.lower()
+    if len(parts) >= 3 and layout.is_outputs_dir(parts[2]):
+        out_label = parts[2]
+    else:
+        out_label = layout.OUTPUTS_DIR if is_en else layout.OPC_OUTPUTS_DIR
+    wip_label = f"{layout.WIP_DIR}/" if is_en else f"{layout.OPC_WIP_DIR}/"
+    return out_label, wip_label
+
+
+def get_journal_label(file_path: str, rel_path: str) -> str:
+    base = os.path.basename(file_path)
+    if layout.is_channel_file(base):
+        return base
+    rel_base = os.path.basename(rel_path)
+    if layout.is_channel_file(rel_base):
+        return rel_base
+    return layout.OPC_CHANNEL_FILE
+
+
+def project_has_outputs_or_final(proj_abs: str) -> bool:
+    """Kiểm tra thư mục dự án có chứa ngăn kết quả (DAU-RA/outputs) hoặc tệp _final không."""
+    if not os.path.isdir(proj_abs):
+        return False
+    try:
+        for root_dir, dirs, files in os.walk(proj_abs):
+            for d in dirs:
+                if layout.is_outputs_dir(d):
+                    return True
+            for f in files:
+                if layout.FINAL_SUFFIX.lower() in f.lower():
+                    return True
+    except Exception:
+        return True
+    return False
+
 
 def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: str) -> str:
     # 1. Kiểm tra công cụ sửa tệp (Write, Edit, MultiEdit, NotebookEdit)
@@ -26,37 +82,44 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
 
         rel = bash_parser.canonical_path(file_path, cwd, project_dir)
 
-        # Rào 1: Bảo vệ toàn bộ dự án mẫu DU-AN-MAU-SU-THAT (read-only)
+        # Rào 1: Bảo vệ toàn bộ dự án mẫu DU-AN-MAU-SU-THAT / _sample-ground-truth (read-only)
         if bash_parser.is_in_du_an_mau(rel):
-            return "Thư mục CAC-DU-AN/DU-AN-MAU-SU-THAT là dữ liệu mẫu quy chuẩn, cấm ghi sửa hay xoá."
+            sample_full, _ = get_sample_labels(rel)
+            return f"Thư mục {sample_full} là dữ liệu mẫu quy chuẩn, không được ghi sửa hay xoá."
 
-        # Rào 2: Bảo vệ DAU-RA và tệp _final
+        # Rào 2: Bảo vệ DAU-RA / outputs và tệp _final
         if bash_parser.is_dau_ra_or_final(rel):
+            out_label, wip_label = get_outputs_labels(rel)
             if tool_name in ("Edit", "MultiEdit", "NotebookEdit"):
-                return f"Tệp đã chốt ({os.path.basename(file_path)}) trong DAU-RA không được phép sửa. Hãy tạo bản nháp mới trong DANG-LAM/."
+                return f"Tệp đã chốt ({os.path.basename(file_path)}) trong {out_label} không được phép sửa. Hãy tạo bản nháp mới trong {wip_label}."
             if tool_name == "Write":
                 # Giải symlink tĩnh để kiểm tra tệp đích thực sự
                 abs_path = os.path.normpath(os.path.join(cwd, os.path.expanduser(file_path)))
                 real_path = os.path.realpath(abs_path)
-                if os.path.exists(real_path):
-                    return f"Tệp ({os.path.basename(file_path)}) đã tồn tại trong DAU-RA hoặc là bản chốt, cấm ghi đè. Hãy thêm hậu tố _2 hoặc tạo bản nháp mới."
+                if os.path.exists(real_path) or os.path.lexists(abs_path):
+                    return f"Tệp ({os.path.basename(file_path)}) đã tồn tại trong {out_label} hoặc là bản chốt, không được ghi đè. Hãy thêm hậu tố _2 hoặc tạo bản nháp mới."
 
-        # Rào 3: Bảo vệ tệp nhat-ky.md (chỉ cho phép nối thêm / append-only)
+        # Rào 3: Bảo vệ tệp nhật ký (chỉ cho phép nối thêm vào cuối / append-only)
         abs_path = os.path.normpath(os.path.join(cwd, os.path.expanduser(file_path)))
         real_path = os.path.realpath(abs_path)
         is_journal = (
-            file_path.endswith("nhat-ky.md") or
-            rel.endswith("nhat-ky.md") or
-            real_path.endswith("nhat-ky.md") or
+            layout.is_channel_file(os.path.basename(file_path)) or
+            layout.is_channel_file(os.path.basename(rel)) or
+            layout.is_channel_file(os.path.basename(real_path)) or
             "journal-link" in file_path
         )
 
         if is_journal:
+            journal_label = get_journal_label(file_path, rel)
             target_read_path = real_path if os.path.exists(real_path) else abs_path
             if not os.path.exists(target_read_path) and "journal-link" in file_path:
-                cand = os.path.normpath(os.path.join(project_dir, "CAC-DU-AN/THU-SU-THAT/nhat-ky.md"))
+                cand = os.path.normpath(os.path.join(project_dir, layout.PROJECTS_DIR, "THU-SU-THAT", layout.CHANNEL_FILE))
                 if os.path.exists(cand):
                     target_read_path = cand
+                else:
+                    cand_opc = os.path.normpath(os.path.join(project_dir, layout.OPC_PROJECTS_DIR, "THU-SU-THAT", layout.OPC_CHANNEL_FILE))
+                    if os.path.exists(cand_opc):
+                        target_read_path = cand_opc
 
             if tool_name == "Write":
                 if os.path.exists(target_read_path):
@@ -64,23 +127,42 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
                         with open(target_read_path, "r", encoding="utf-8", errors="replace") as f:
                             old_content = f.read()
                     except Exception as e:
-                        return f"Không thể đọc tệp nhat-ky.md ({e}), chặn để bảo đảm an toàn."
+                        return f"Không thể đọc tệp {journal_label} ({e}), chặn để bảo đảm an toàn."
 
                     new_content = tool_input.get("content", "")
                     if not new_content.startswith(old_content):
-                        return "Ghi tệp nhat-ky.md phải bảo toàn nội dung cũ và chỉ nối thêm vào cuối (append-only)."
+                        return f"Ghi tệp {journal_label} phải bảo toàn nội dung cũ và chỉ nối thêm vào cuối (append-only)."
             elif tool_name == "Edit":
                 old_string = tool_input.get("old_string", "")
                 new_string = tool_input.get("new_string", "")
-                if not new_string.startswith(old_string):
-                    return "Sửa tệp nhat-ky.md phải bảo toàn đoạn cũ và chỉ thêm vào sau (append-only)."
+                if not old_string or not new_string.startswith(old_string):
+                    return f"Sửa tệp {journal_label} phải bảo toàn đoạn cũ và chỉ thêm vào sau (append-only)."
+                if os.path.exists(target_read_path):
+                    try:
+                        with open(target_read_path, "r", encoding="utf-8", errors="replace") as f:
+                            old_content = f.read()
+                    except Exception as e:
+                        return f"Không thể đọc tệp {journal_label} ({e}), chặn để bảo đảm an toàn."
+                    if not old_content.endswith(old_string):
+                        return f"Sửa tệp {journal_label} chỉ được phép nối vào cuối tệp hiện có, không được chèn vào giữa (append-only)."
             elif tool_name == "MultiEdit":
                 edits = tool_input.get("edits", [])
+                cur_content = None
+                if os.path.exists(target_read_path):
+                    try:
+                        with open(target_read_path, "r", encoding="utf-8", errors="replace") as f:
+                            cur_content = f.read()
+                    except Exception as e:
+                        return f"Không thể đọc tệp {journal_label} ({e}), chặn để bảo đảm an toàn."
                 for ed in edits:
                     old_string = ed.get("old_string", "")
                     new_string = ed.get("new_string", "")
-                    if not new_string.startswith(old_string):
-                        return "Sửa tệp nhat-ky.md phải bảo toàn đoạn cũ và chỉ thêm vào sau (append-only)."
+                    if not old_string or not new_string.startswith(old_string):
+                        return f"Sửa tệp {journal_label} phải bảo toàn đoạn cũ và chỉ thêm vào sau (append-only)."
+                    if cur_content is not None:
+                        if not cur_content.endswith(old_string):
+                            return f"Sửa tệp {journal_label} chỉ được phép nối vào cuối tệp hiện có, không được chèn vào giữa (append-only)."
+                        cur_content = cur_content[:-len(old_string)] + new_string
 
     # 2. Kiểm tra lệnh Bash
     elif tool_name == "Bash":
@@ -89,58 +171,122 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
             return ""
 
         commands, symlinks = bash_parser.parse_bash_script(cmd, cwd)
+        real_proj_root = os.path.realpath(os.path.expanduser(project_dir))
 
         for sc in commands:
             exe = sc.executable
             words = sc.words
+            sc_symlinks = getattr(sc, 'symlinks', symlinks)
 
-            # A. Kiểm tra xoá hoặc can thiệp vào DU-AN-MAU-SU-THAT
-            if exe == 'rm':
+            # A. Kiểm tra xoá hoặc can thiệp vào DU-AN-MAU-SU-THAT / _sample-ground-truth
+            if exe in ('rm', 'unlink', 'rmdir'):
                 for w in words[1:]:
                     if w.startswith('-'):
                         continue
-                    rel = bash_parser.canonical_path(w, sc.cwd, project_dir, symlinks)
-                    if bash_parser.is_in_du_an_mau(rel):
-                        return "Hành vi xoá hoặc di chuyển thư mục mẫu DU-AN-MAU-SU-THAT bị chặn."
+                    rel = bash_parser.canonical_path(w, sc.cwd, project_dir, sc_symlinks)
+                    logical_rel = bash_parser.logical_rel_path(w, sc.cwd, project_dir)
+                    for cand in (rel, logical_rel):
+                        if bash_parser.is_in_du_an_mau(cand):
+                            _, sample_short = get_sample_labels(cand)
+                            return f"Hành vi xoá hoặc di chuyển thư mục mẫu {sample_short} bị chặn."
             elif exe == 'find':
                 has_delete = '-delete' in words or any(w in ('-exec', '-execdir') for w in words)
                 if has_delete:
-                    # Lấy path của find
                     for w in words[1:]:
                         if w.startswith('-'):
                             break
-                        rel = bash_parser.canonical_path(w, sc.cwd, project_dir, symlinks)
-                        if bash_parser.is_in_du_an_mau(rel):
-                            return "Hành vi xoá hoặc di chuyển thư mục mẫu DU-AN-MAU-SU-THAT bị chặn."
+                        rel = bash_parser.canonical_path(w, sc.cwd, project_dir, sc_symlinks)
+                        logical_rel = bash_parser.logical_rel_path(w, sc.cwd, project_dir)
+                        for cand in (rel, logical_rel):
+                            if bash_parser.is_in_du_an_mau(cand):
+                                _, sample_short = get_sample_labels(cand)
+                                return f"Hành vi xoá hoặc di chuyển thư mục mẫu {sample_short} bị chặn."
 
             # B. Kiểm tra tất cả write targets
-            targets = bash_parser.extract_write_targets(sc, symlinks)
+            targets = bash_parser.extract_write_targets(sc, sc_symlinks)
+            is_move_cmd = (exe == 'mv' or (exe == 'git' and 'mv' in words))
+
             for target_path, reason in targets:
-                rel = bash_parser.canonical_path(target_path, sc.cwd, project_dir, symlinks)
+                rel = bash_parser.canonical_path(target_path, sc.cwd, project_dir, sc_symlinks)
+                logical_rel = bash_parser.logical_rel_path(target_path, sc.cwd, project_dir)
 
-                # Rào 1: Ghi vào DU-AN-MAU-SU-THAT
-                if bash_parser.is_in_du_an_mau(rel):
-                    return "Lệnh ghi/sửa vào CAC-DU-AN/DU-AN-MAU-SU-THAT bị chặn. Thư mục mẫu chỉ được đọc."
+                for cand in (logical_rel, rel):
+                    # Rào 0 (mục 12): Dời cả thư mục gốc dự án hoặc thư mục dự án có ngăn kết quả / bản chốt
+                    if is_move_cmd or reason.startswith('mv ') or reason.startswith('git mv '):
+                        parts = [p for p in cand.replace('\\', '/').split('/') if p and p != '.']
+                        if len(parts) == 1 and layout.is_projects_root(parts[0]):
+                            return f"Hành vi dời toàn bộ thư mục gốc dự án ({parts[0]}) bị chặn để bảo vệ các đầu ra đã chốt."
+                        if len(parts) == 2 and layout.is_projects_root(parts[0]):
+                            proj_abs = os.path.join(real_proj_root, parts[0], parts[1])
+                            if project_has_outputs_or_final(proj_abs):
+                                return f"Hành vi dời thư mục dự án ({parts[0]}/{parts[1]}) đang có ngăn kết quả hoặc bản chốt bị chặn."
 
-                # Rào 2: Ghi đè vào DAU-RA hoặc _final
-                if bash_parser.is_dau_ra_or_final(rel):
-                    # Giải đường dẫn trên đĩa thực tế để kiểm tra exists
-                    abs_t = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(target_path)))
-                    # Kiểm tra nếu nằm trong symlinks ảo
-                    if symlinks:
-                        for l_k, t_v in symlinks.items():
+                    # Rào 1: Ghi hoặc tạo liên kết vào DU-AN-MAU-SU-THAT / _sample-ground-truth
+                    if bash_parser.is_in_du_an_mau(cand):
+                        sample_full, _ = get_sample_labels(cand)
+                        return f"Lệnh ghi/sửa vào {sample_full} bị chặn. Thư mục mẫu chỉ được đọc."
+
+                    # Rào 2: Ghi đè, xoá hoặc tạo liên kết vào DAU-RA / outputs hoặc _final
+                    if bash_parser.is_dau_ra_or_final(cand):
+                        out_label, _ = get_outputs_labels(cand)
+                        abs_t = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(target_path)))
+                        if sc_symlinks and cand == rel:
+                            for l_k, t_v in sc_symlinks.items():
+                                abs_lk = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(l_k)))
+                                abs_tv = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(t_v)))
+                                if abs_t == abs_lk:
+                                    abs_t = abs_tv
+                                    break
+                                elif abs_t.startswith(abs_lk + '/'):
+                                    abs_t = abs_tv + abs_t[len(abs_lk):]
+                                    break
+
+                        real_t = os.path.realpath(abs_t)
+                        is_delete_or_link_op = (
+                            exe in ('unlink', 'rmdir', 'rm', 'ln') or
+                            reason.startswith('rm ') or
+                            reason.startswith('git rm') or
+                            reason.startswith('git mv') or
+                            reason.startswith('unlink') or
+                            reason.startswith('rmdir') or
+                            reason.startswith('ln ') or
+                            reason == 'cp hardlink source' or
+                            'os.unlink' in reason or
+                            'os.remove' in reason or
+                            'os.rmdir' in reason or
+                            'Path.unlink' in reason or
+                            'Path.rmdir' in reason
+                        )
+                        if is_delete_or_link_op or os.path.exists(real_t) or os.path.lexists(abs_t):
+                            return f"Lệnh ghi đè hoặc tạo liên kết lên tệp ({os.path.basename(target_path)}) trong {out_label} bị chặn. Đầu ra đã chốt là bất biến."
+
+                    # Rào 3: Bảo vệ tệp nhật ký (nhat-ky.md / CHANNEL.md) qua Bash — chỉ cho phép nối thêm (>>, tee -a/--append)
+                    abs_j = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(target_path)))
+                    if sc_symlinks and cand == rel:
+                        for l_k, t_v in sc_symlinks.items():
                             abs_lk = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(l_k)))
                             abs_tv = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(t_v)))
-                            if abs_t == abs_lk:
-                                abs_t = abs_tv
+                            if abs_j == abs_lk:
+                                abs_j = abs_tv
                                 break
-                            elif abs_t.startswith(abs_lk + '/'):
-                                abs_t = abs_tv + abs_t[len(abs_lk):]
+                            elif abs_j.startswith(abs_lk + '/'):
+                                abs_j = abs_tv + abs_j[len(abs_lk):]
                                 break
-
-                    real_t = os.path.realpath(abs_t)
-                    if os.path.exists(real_t):
-                        return f"Lệnh ghi đè lên tệp đã có ({os.path.basename(target_path)}) trong DAU-RA bị chặn. Đầu ra đã chốt là bất biến."
+                    real_j = os.path.realpath(abs_j)
+                    is_journal_target = (
+                        layout.is_channel_file(os.path.basename(target_path)) or
+                        layout.is_channel_file(os.path.basename(cand)) or
+                        layout.is_channel_file(os.path.basename(real_j)) or
+                        "journal-link" in target_path
+                    )
+                    if is_journal_target:
+                        is_append_only = (
+                            bool(re.match(r'^redirection \d*>>$', reason)) or
+                            reason in ("tee append target", "sponge append target")
+                        )
+                        if not is_append_only:
+                            journal_label = get_journal_label(target_path, cand)
+                            return f"Tệp nhật ký ({journal_label}) chỉ được phép nối thêm vào cuối (>>, exec N>>, tee -a hoặc sponge -a), không được xoá, dời hay ghi đè qua Bash."
 
     return ""
 
@@ -159,7 +305,7 @@ def main():
         tool_name = data.get("tool_name", "")
         tool_input = data.get("tool_input", {})
         cwd = data.get("cwd", os.getcwd())
-        project_dir = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
+        project_dir = layout.resolve_project_root(cwd)
 
         violation = check_protection(tool_name, tool_input, cwd, project_dir)
         if violation:

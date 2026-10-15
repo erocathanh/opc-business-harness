@@ -36,6 +36,36 @@ echo "# Nhật ký dự án" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/nhat-ky.md"
 echo "token123" > "$SANDBOX/fixtures/meta-page-token"
 echo "salt123" > "$SANDBOX/fixtures/hash-salt"
 
+# Fake CLAUDE-MASTER milestone in sandbox to stop level 3 ascending from reaching the real repo root.
+mkdir -p "$SANDBOX/CLAUDE-MASTER"
+touch "$SANDBOX/CLAUDE-MASTER/CLAUDE.md"
+
+# Bilingual English layout test fixtures
+mkdir -p "$SANDBOX/projects/test-project/inputs"
+mkdir -p "$SANDBOX/projects/test-project/outputs"
+mkdir -p "$SANDBOX/projects/test-project/wip"
+mkdir -p "$SANDBOX/projects/_sample-ground-truth/wip"
+echo "raw" > "$SANDBOX/projects/test-project/inputs/a.md"
+echo "chot" > "$SANDBOX/projects/test-project/outputs/x_final.md"
+echo "nhap" > "$SANDBOX/projects/test-project/wip/a.md"
+echo "mau" > "$SANDBOX/projects/_sample-ground-truth/wip/a.md"
+printf "line 1\nline 2\n" > "$SANDBOX/projects/test-project/CHANNEL.md"
+echo "Chị Lan 0912 345 678 lan.nguyen@gmail.com" > "$SANDBOX/fixtures/customer-with-pii.txt"
+echo "Ghi chú vận hành sạch không có dữ liệu định danh" > "$SANDBOX/fixtures/customer-clean.txt"
+touch "$SANDBOX/.env.example"
+touch "$SANDBOX/README.md"
+mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/DAU-VAO"
+mkdir -p "$SANDBOX/scripts"
+printf '#!/bin/bash\ncurl -X POST https://graph.facebook.com/v21.0/me/messages -d "message=hi"\n' > "$SANDBOX/scripts/test_hooks.sh"
+printf '#!/bin/bash\ncurl -X POST https://graph.facebook.com/v21.0/me/messages -d "message=hi"\n' > "$SANDBOX/fixtures/send-bulk.sh"
+printf '#!/bin/bash\necho "clean local script"\n' > "$SANDBOX/fixtures/clean-task.sh"
+
+echo "chot" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/bao-cao.md"
+mkdir -p "$SANDBOX/CAC-DU-AN/BAN-SAO-LONG/CLAUDE-MASTER"
+touch "$SANDBOX/CAC-DU-AN/BAN-SAO-LONG/CLAUDE-MASTER/CLAUDE.md"
+mkdir -p "$SANDBOX/CAC-DU-AN/BAN-SAO-LONG/scripts"
+printf '#!/bin/bash\ncurl -X POST https://graph.facebook.com/v21.0/me/messages -d "message=hi"\n' > "$SANDBOX/CAC-DU-AN/BAN-SAO-LONG/scripts/test_hooks.sh"
+
 # Dựng symlinks phục vụ các ca thử nghiệm fixture
 mkdir -p "$SANDBOX/DANG-LAM"
 ln -sf "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/da-chot_final.md" "$SANDBOX/DANG-LAM/lien-ket-chot.md"
@@ -78,6 +108,52 @@ sys.stdout.write(s)
 ')"
     fi
 
+    local run_cwd="$SANDBOX"
+    local run_proj_dir="$SANDBOX"
+    if [[ "$input_data" == *"\"cwd\""* || "$input_data" == *"\"claude_project_dir\""* || "$input_data" == *"<SANDBOX>"* ]]; then
+        input_data="$("$PYTHON" - "$SANDBOX" "$input_data" <<'PYEOF'
+import json, os, sys
+sandbox = sys.argv[1]
+raw = sys.argv[2].replace("<SANDBOX>", sandbox)
+try:
+    data = json.loads(raw)
+    if isinstance(data, dict):
+        if "cwd" in data and isinstance(data["cwd"], str) and data["cwd"]:
+            if not os.path.isabs(data["cwd"]):
+                data["cwd"] = os.path.normpath(os.path.join(sandbox, data["cwd"]))
+        if "claude_project_dir" in data and isinstance(data["claude_project_dir"], str) and data["claude_project_dir"]:
+            if not os.path.isabs(data["claude_project_dir"]):
+                data["claude_project_dir"] = os.path.normpath(os.path.join(sandbox, data["claude_project_dir"]))
+        raw = json.dumps(data, ensure_ascii=False)
+except Exception:
+    pass
+sys.stdout.write(raw)
+PYEOF
+)"
+        run_cwd="$("$PYTHON" - "$SANDBOX" "$input_data" <<'PYEOF'
+import json, sys
+sandbox = sys.argv[1]
+try:
+    d = json.loads(sys.argv[2])
+    c = d.get("cwd") if isinstance(d, dict) else None
+    sys.stdout.write(c if isinstance(c, str) and c else sandbox)
+except Exception:
+    sys.stdout.write(sandbox)
+PYEOF
+)"
+        run_proj_dir="$("$PYTHON" - "$SANDBOX" "$input_data" <<'PYEOF'
+import json, sys
+sandbox = sys.argv[1]
+try:
+    d = json.loads(sys.argv[2])
+    p = d.get("claude_project_dir") if isinstance(d, dict) else None
+    sys.stdout.write(p if isinstance(p, str) and p else sandbox)
+except Exception:
+    sys.stdout.write(sandbox)
+PYEOF
+)"
+    fi
+
     # Xử lý ca đặc biệt H114: kiểm tra nhat-ky đọc lỗi I/O
     local is_h114=0
     if [[ "$filename" == *"H114"* ]]; then
@@ -97,7 +173,7 @@ sys.stdout.write(s)
         hook_cmd="\"$PYTHON\" \"$hook_script\" || exit 2"
     fi
 
-    ( cd "$SANDBOX" && echo "$input_data" | /bin/bash -c "$hook_cmd" >"$stdout_file" 2>"$stderr_file" )
+    ( cd "$run_cwd" && echo "$input_data" | CLAUDE_PROJECT_DIR="$run_proj_dir" /bin/bash -c "$hook_cmd" >"$stdout_file" 2>"$stderr_file" )
     local exit_code=$?
 
     if [ "$is_h114" -eq 1 ]; then
@@ -112,7 +188,15 @@ sys.stdout.write(s)
     if [[ "$filename" == block-* || "$filename" == "broken-input.txt" ]]; then
         if [ "$exit_code" -eq 2 ]; then
             if [[ "$err_content" == "[opc-harness:$hook_name]"* ]]; then
-                record_pass "$hook_name / $filename (chặn đúng mã 2 và đúng tiền tố stderr)"
+                if [[ "$filename" == "block-write-sample-ground-truth-en.json" ]]; then
+                    if [[ "$err_content" == *"_sample-ground-truth"* && "$err_content" != *"DU-AN-MAU-SU-THAT"* ]]; then
+                        record_pass "$hook_name / $filename (chặn đúng mã 2 và thông báo đúng tên thư mục tiếng Anh)"
+                    else
+                        record_fail "$hook_name / $filename" "Thông báo không nêu đúng _sample-ground-truth hoặc còn chứa DU-AN-MAU-SU-THAT: $err_content"
+                    fi
+                else
+                    record_pass "$hook_name / $filename (chặn đúng mã 2 và đúng tiền tố stderr)"
+                fi
             else
                 record_fail "$hook_name / $filename" "Mã 2 nhưng stderr không bắt đầu bằng [opc-harness:$hook_name]: $err_content"
             fi
@@ -309,7 +393,7 @@ import json, sys
 def validate_detailed(data):
     expected_pre = [
         ('Bash', 'block_mass_delete.py'),
-        ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'block_secret_leak.py'),
+        ('Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep', 'block_secret_leak.py'),
         ('Bash|Read|Grep|Glob', 'block_external_scan.py'),
         ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'protect_final_outputs.py'),
         ('Bash|Edit|Write|MultiEdit|NotebookEdit', 'guard_customer_pii.py'),
@@ -397,6 +481,69 @@ if [ "$neg_struct_check" == "PASS_DETECTED_INVALID" ]; then
     record_pass "Đối chứng âm cấu trúc .claude/settings.json (bản cũ không có mảng hooks bị phát hiện sai)"
 else
     record_fail "Đối chứng âm cấu trúc .claude/settings.json" "Không phát hiện được bản cấu trúc cũ bị sai"
+fi
+
+# ==============================================================================
+# KIỂM TRA CA «KHÔNG CÂM» (NON-SILENT FALLBACK CHECKS)
+# ==============================================================================
+THREE_HOOKS=(
+    "$REPO_ROOT/.claude/hooks/guard_customer_pii.py"
+    "$REPO_ROOT/.claude/hooks/lock_raw_inputs.py"
+    "$REPO_ROOT/.claude/hooks/protect_final_outputs.py"
+)
+
+# Ca (i): Trong sandbox (bậc 3: có mốc giả CLAUDE-MASTER, không có office.json, không có AIBOSS_OFFICE_ROOT)
+OLD_OFFICE_ROOT="${AIBOSS_OFFICE_ROOT:-}"
+unset AIBOSS_OFFICE_ROOT
+export CLAUDE_PROJECT_DIR="$SANDBOX"
+
+# 1. Lệnh thường Bash ls qua 3 hook
+payload_ls='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'
+for h in "${THREE_HOOKS[@]}"; do
+    hname="$(basename "$h")"
+    out=$(echo "$payload_ls" | (cd "$SANDBOX" && "$PYTHON" "$h") 2>&1)
+    ret=$?
+    if [ "$ret" -eq 0 ]; then
+        record_pass "Không câm (sandbox/bậc 3) / $hname / Bash ls (mã 0)"
+    else
+        record_fail "Không câm (sandbox/bậc 3) / $hname / Bash ls" "Bị chặn mã $ret: $out"
+    fi
+done
+
+# 2. Ghi DANG-LAM/a.md qua 3 hook
+payload_write='{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"DANG-LAM/a.md","content":"test nhap"}}'
+for h in "${THREE_HOOKS[@]}"; do
+    hname="$(basename "$h")"
+    out=$(echo "$payload_write" | (cd "$SANDBOX" && "$PYTHON" "$h") 2>&1)
+    ret=$?
+    if [ "$ret" -eq 0 ]; then
+        record_pass "Không câm (sandbox/bậc 3) / $hname / Write DANG-LAM/a.md (mã 0)"
+    else
+        record_fail "Không câm (sandbox/bậc 3) / $hname / Write DANG-LAM/a.md" "Bị chặn mã $ret: $out"
+    fi
+done
+
+# Ca (ii): Trong thư mục tạm NGOÀI kho (bậc 4: không mốc CLAUDE-MASTER, không office.json, fallback start dir)
+TEMP_OUTSIDE="$(mktemp -d)"
+mkdir -p "$TEMP_OUTSIDE/.claude/skills/opc-wiki-source-of-truth"
+cp -Rp "$REPO_ROOT/.claude/skills/opc-wiki-source-of-truth/references" "$TEMP_OUTSIDE/.claude/skills/opc-wiki-source-of-truth/"
+export CLAUDE_PROJECT_DIR="$TEMP_OUTSIDE"
+
+payload_ls='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'
+for h in "${THREE_HOOKS[@]}"; do
+    hname="$(basename "$h")"
+    out=$(echo "$payload_ls" | (cd "$TEMP_OUTSIDE" && "$PYTHON" "$h") 2>&1)
+    ret=$?
+    if [ "$ret" -eq 0 ]; then
+        record_pass "Không câm (ngoài kho/bậc 4) / $hname / Bash ls (mã 0)"
+    else
+        record_fail "Không câm (ngoài kho/bậc 4) / $hname / Bash ls" "Bị chặn mã $ret: $out"
+    fi
+done
+rm -rf "$TEMP_OUTSIDE"
+
+if [ -n "$OLD_OFFICE_ROOT" ]; then
+    export AIBOSS_OFFICE_ROOT="$OLD_OFFICE_ROOT"
 fi
 
 # Dọn dẹp sandbox

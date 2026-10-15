@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "cwd": "CAC-DU-AN/THU-SU-THAT/DAU-RA",
+  "tool_input": {
+    "command": "ln -s /tmp/report.txt"
+  }
+}

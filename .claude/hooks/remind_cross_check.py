@@ -15,6 +15,15 @@ import os
 import re
 import unicodedata
 
+HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
+if HOOKS_DIR not in sys.path:
+    sys.path.insert(0, HOOKS_DIR)
+
+try:
+    import harness_layout as layout
+except ImportError:
+    import layout
+
 HOOK_NAME = "remind_cross_check"
 
 
@@ -62,13 +71,15 @@ def check_remind(tool_name: str, tool_input: dict, cwd: str) -> str:
         except Exception:
             pass
 
-    # Trường hợp 1: Tệp trong DANG-LAM bắt đầu bằng su-that-van-hanh (so bằng .lower())
-    if "/DANG-LAM/" in norm_path and filename_lower.startswith("su-that-van-hanh"):
+    # Trường hợp 1: Tệp trong DANG-LAM/wip bắt đầu bằng su-that-van-hanh (so bằng .lower())
+    is_wip = f"/{layout.WIP_DIR}/" in norm_path or f"/{layout.OPC_WIP_DIR}/" in norm_path
+    if is_wip and filename_lower.startswith("su-that-van-hanh"):
         if not analyze_content(content):
             return "Nhắc nhở: Tệp nháp sự thật vận hành đang thiếu mục '## Ba chi tiết đã lược bỏ' hoặc mục này chưa đủ 3 chi tiết có kèm lý do ('vì'). Hãy bổ sung đầy đủ trước khi xin chốt."
 
-    # Trường hợp 2: Tệp xuất vào DAU-RA
-    if "/DAU-RA/" in norm_path:
+    # Trường hợp 2: Tệp xuất vào DAU-RA/outputs
+    is_outputs = f"/{layout.OUTPUTS_DIR}/" in norm_path or f"/{layout.OPC_OUTPUTS_DIR}/" in norm_path
+    if is_outputs:
         norm_content = unicodedata.normalize('NFC', content) if content else ""
         if not re.search(r'(?m)^##\s+Ba chi tiết đã lược bỏ\s*$', norm_content):
             return "Bản chốt thiếu mục ## Ba chi tiết đã lược bỏ. KHÔNG sửa DAU-RA; tạo nháp vN+1 trong DANG-LAM/ có mục này rồi hỏi chủ chốt lại."

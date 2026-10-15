@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "exec 3>CAC-DU-AN/THU-SU-THAT/DANG-LAM/k.md; echo 0912345678 >&3"
+  }
+}

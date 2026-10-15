@@ -16,6 +16,11 @@ if HOOKS_DIR not in sys.path:
 
 import bash_parser
 
+try:
+    import harness_layout as layout
+except ImportError:
+    import layout
+
 HOOK_NAME = "block_mass_delete"
 
 def check_command(cmd: str, cwd: str) -> str:
@@ -101,15 +106,37 @@ def check_command(cmd: str, cwd: str) -> str:
                 for a in subcmd_args:
                     if a in ('--force', '--force-with-lease') or a.startswith('--force-with-lease'):
                         return "Lệnh git push --force bị chặn để bảo vệ nhánh từ xa."
-                    if a.startswith('-') and not a.startswith('--') and 'f' in a:
-                        return "Lệnh git push --force bị chặn để bảo vệ nhánh từ xa."
+                    if a == '--delete':
+                        return "Lệnh git push --delete xoá nhánh từ xa bị chặn."
+                    if a.startswith('-') and not a.startswith('--'):
+                        if 'f' in a:
+                            return "Lệnh git push --force bị chặn để bảo vệ nhánh từ xa."
+                        if 'd' in a:
+                            return "Lệnh git push -d xoá nhánh từ xa bị chặn."
+                    if a.startswith('+') and len(a) > 1:
+                        return "Lệnh git push có refspec mở đầu bằng + (ép đẩy nhánh) bị chặn để bảo vệ nhánh từ xa."
+                    if a.startswith(':') and len(a) > 1:
+                        return "Lệnh git push :nhánh xoá nhánh từ xa bị chặn."
+            elif subcmd == 'branch':
+                has_force = False
+                has_del = False
+                for a in subcmd_args:
+                    if a == '-D' or (a.startswith('-') and not a.startswith('--') and 'D' in a):
+                        return "Lệnh git branch -D xoá ép buộc nhánh bị chặn. Hãy dùng git branch -d khi nhánh đã được gộp an toàn."
+                    if a in ('-f', '--force') or (a.startswith('-') and not a.startswith('--') and 'f' in a):
+                        has_force = True
+                    if a in ('-d', '--delete') or (a.startswith('-') and not a.startswith('--') and 'd' in a):
+                        has_del = True
+                if has_force and has_del:
+                    return "Lệnh git branch xoá ép buộc nhánh (-d -f) bị chặn. Hãy dùng git branch -d khi nhánh đã được gộp an toàn."
 
         # 4. Kiểm tra ghi đè nhật ký bằng > hoặc 1> (cho phép nối thêm >> hoặc 1>>)
         for op, target in sc.redirections:
             if op in ('>', '1>'):
                 clean_target = target.strip("'\"")
-                if clean_target.endswith('nhat-ky.md'):
-                    return "Ghi đè bằng dấu > vào nhat-ky.md bị chặn. Tệp nhật ký chỉ được phép nối thêm bằng >>."
+                target_base = os.path.basename(clean_target)
+                if layout.is_channel_file(target_base):
+                    return f"Ghi đè bằng dấu > vào {target_base} bị chặn. Tệp nhật ký chỉ được phép nối thêm bằng >>."
 
     return ""
 

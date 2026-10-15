@@ -1,0 +1,9 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "cwd": "CAC-DU-AN/THU-SU-THAT",
+  "tool_input": {
+    "file_path": "DANG-LAM/nhap-moi.md",
+    "content": "nhap"
+  }
+}

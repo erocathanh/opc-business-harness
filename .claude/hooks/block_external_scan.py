@@ -37,6 +37,56 @@ def is_broad_scan_path(path_str: str, base_cwd: str = "") -> bool:
         return True
     return False
 
+
+def is_broad_glob_root(root_path: str, base_cwd: str = "") -> bool:
+    """Kiểm tra gốc quét của Glob có phải là /, /Volumes (hoặc cây con), /Users hay thư mục nhà (~) không."""
+    if not root_path:
+        return False
+    p = root_path.strip().strip("'\"")
+    if not p:
+        return False
+
+    expanded = os.path.expanduser(p)
+    if not os.path.isabs(expanded) and base_cwd:
+        norm = os.path.normpath(os.path.join(base_cwd, expanded))
+    else:
+        norm = os.path.normpath(expanded)
+
+    home_dir = os.path.normpath(os.path.expanduser("~"))
+    if norm == "/":
+        return True
+    if norm == "/Volumes" or norm.startswith("/Volumes/"):
+        return True
+    if norm == "/Users":
+        return True
+    if norm == home_dir:
+        return True
+    return False
+
+
+def extract_glob_pattern_root(pattern_str: str) -> str:
+    """Khi pattern của Glob là đường dẫn tuyệt đối hoặc bắt đầu bằng ~, trích xuất gốc thư mục tĩnh trước ký tự đại diện."""
+    if not pattern_str:
+        return ""
+    p = pattern_str.strip().strip("'\"")
+    if not (p.startswith("/") or p.startswith("~")):
+        return ""
+    expanded = os.path.expanduser(p)
+    if not expanded.startswith("/"):
+        return ""
+    parts = expanded.split("/")
+    static_parts = []
+    for part in parts[1:]:
+        if not part:
+            continue
+        if any(ch in part for ch in ("*", "?", "[", "{")):
+            break
+        static_parts.append(part)
+    if not static_parts:
+        return "/"
+    return "/" + "/".join(static_parts)
+
+
 def check_external_scan(tool_name: str, tool_input: dict, cwd: str) -> str:
     # 1. Kiểm tra lệnh Bash
     if tool_name == "Bash":
@@ -129,11 +179,23 @@ def check_external_scan(tool_name: str, tool_input: dict, cwd: str) -> str:
                     if is_broad_scan_path(w, sc.cwd):
                         return "Lệnh du quét dung lượng toàn bộ ổ đĩa (/) hoặc ổ gắn ngoài (/Volumes) bị chặn."
 
-    # 2. Kiểm tra Grep / Glob
-    elif tool_name in ("Grep", "Glob"):
+    # 2. Kiểm tra Grep
+    elif tool_name == "Grep":
         path = tool_input.get("path", "")
         if path and is_broad_scan_path(path, cwd):
             return f"Công cụ {tool_name} nhắm vào phạm vi quét rộng ({path}) bị chặn. Hãy quét trong phạm vi thư mục dự án."
+
+    # 3. Kiểm tra Glob: gốc quét là pattern khi pattern là đường tuyệt đối (hoặc ~) không kèm path; còn lại là path
+    elif tool_name == "Glob":
+        path = tool_input.get("path", "")
+        pattern = tool_input.get("pattern", "")
+        if path and isinstance(path, str) and path.strip():
+            scan_root = path.strip()
+        else:
+            scan_root = extract_glob_pattern_root(pattern if isinstance(pattern, str) else "")
+
+        if scan_root and is_broad_glob_root(scan_root, cwd):
+            return f"Công cụ Glob nhắm vào phạm vi quét rộng ({scan_root}) bị chặn. Hãy quét trong phạm vi thư mục dự án."
 
     return ""
 

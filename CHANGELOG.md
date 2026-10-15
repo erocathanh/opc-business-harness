@@ -4,6 +4,72 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 
 ---
 
+## [v16] — 2026-10-15
+
+Gom các cờ `-C <thư mục>` của `git` trong `bash_parser` để tính đúng đường đích `git rm` và `git mv`, nhận diện đích ngầm `cwd/basename(nguồn)` cho `ln` một toán hạng, và chặn tạo liên kết cứng từ tệp khoá qua `ln` (một hoặc hai toán hạng, không `-s`) cùng `cp -l`/`cp --link` (vẫn cho phép liên kết mềm đặt ngoài vùng khoá).
+
+---
+
+## [v15] — 2026-10-15
+
+Bổ sung nhận diện các cách ghi lạ (`>|`, `N>|`, `exec N>`, `exec >`, `exec N>>`, `sponge`, `sponge -a`) trong `bash_parser` để mọi hook cùng chặn ghi đè vùng khoá và cho nối thêm nhật ký qua `exec N>>` hoặc `sponge -a` ở Hook 4, đồng thời khôi phục đường dò dự phòng bằng biểu thức chính quy ở Hook 5 khi bộ tách lệnh không thấy đích nào (sửa chỗ nới của v14 mà vẫn bỏ qua các lệnh chỉ xoá hoặc làm rỗng tệp).
+
+---
+
+## [v14] — 2026-10-15
+
+Bỏ các đích chỉ xoá, làm rỗng hoặc chạm tệp (`rm`, `git rm`, `unlink`, `rmdir`, `truncate`, `touch`) khỏi phép xét đích ghi ngoài `DAU-VAO` của Hook 5 (`guard_customer_pii.py`) để không chặn oan các lệnh chỉ nhắc dữ liệu thử và dọn tệp tạm.
+
+---
+
+## [v13] — 2026-10-15
+
+Bổ sung nhận diện đích ghi cho mọi dạng `rm` và `git rm` (trừ `--cached`) trong `bash_parser` để Hook 3 và Hook 4 tự chặn xoá tệp khoá, đồng thời bảo vệ nhật ký (`nhat-ky.md` / `CHANNEL.md`) qua Bash ở Hook 4 chỉ cho nối thêm (`>>`, `tee -a`/`--append`).
+
+---
+
+## [v12] — 2026-10-15
+
+Thống nhất hàm lấy gốc dự án ưu tiên theo `CLAUDE_PROJECT_DIR` (chỉ khi biến trống mới đi lên từ `cwd` của JSON) cho 4 hook `lock_raw_inputs`, `protect_final_outputs`, `guard_customer_pii` và `guard_bulk_send`.
+
+---
+
+## [v11] — 2026-10-15
+
+Thống nhất luật nhận diện tên tệp env không phân biệt hoa thường cho mọi nhánh của Hook 2 (gồm cả `.envrc`, `.env-*`, `.env_*`, `*.env`, miễn `.env.example`/`.env.sample` và biến `process.env`/`import.meta.env`), và dùng chung bộ tách heredoc của `bash_parser` để không chặn oan thân heredoc chỉ ghi tài liệu vào tệp (vẫn quét giá trị secret và heredoc thực thi).
+
+---
+
+## [v10] — 2026-10-14
+
+Giảm hỏi duyệt oan ở Hook 6: bỏ qua thân heredoc chỉ ghi tài liệu vào tệp (trừ khi chảy vào trình thông dịch hoặc ghi rồi chạy), chỉ hỏi duyệt smtplib khi mã Python thật sự import hoặc khởi tạo SMTP, miễn quét ruột các kịch bản test và bảo trì của chính kho, và chỉ hỏi duyệt curl có biến khi địa chỉ đích mở đầu bằng biến.
+
+---
+
+## [v09] — 2026-10-14
+
+Vá 7 nhóm lỗ hook vòng 3: chặn liên kết mềm và cứng vào vùng khoá, giới hạn miễn quét thông tin khách đúng ngăn đầu vào trực tiếp của dự án, mở rộng Hook 6 hỏi duyệt khi gửi qua biến URL, tệp kịch bản hoặc SMTP, chặn dời thư mục dự án có kết quả/bản chốt và thư mục gốc dự án, chặn Glob quét rộng, mở rộng Hook 2 canh Grep trên tệp bí mật, và chặn các lệnh git push ép đẩy/xoá nhánh từ xa cùng git branch -D.
+
+---
+
+## [v08] — 2026-10-14
+
+Vá 5 nhóm lỗ hook: so tên thư mục và tệp không phân biệt hoa thường, chặn python open ghi/unlink/rmdir vào vùng khoá và chỉ cho nối nhật ký vào cuối, mở rộng Hook 2 canh công cụ Read trên tệp nhạy cảm, đọc quét PII ruột tệp nguồn khi chép/dời ra ngoài DAU-VAO, và thông báo đúng tên thư mục thật theo đường dẫn.
+
+---
+
+## [v07] — 2026-10-14
+
+Hook 6 hỏi duyệt các lệnh chạy script marketing có cờ gửi thật --dong-y và các endpoint đăng/xoá của Graph API, thêm luật ask lớp hai vào settings.
+
+---
+
+## [v06] — 2026-10-14
+
+Tích hợp harness_layout và find_root với 4 bậc lùi an toàn, hỗ trợ song ngữ Anh-Việt và siết chặt bảo vệ secret cho kho OPC và office.
+
+---
+
 ## [v05] — 2026-09-30
 
 ### Khác bản v04 (So sánh chi tiết với khuôn CLAUDE-WORKSPACE v04)

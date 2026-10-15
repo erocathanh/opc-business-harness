@@ -19,9 +19,21 @@ from typing import List
 
 HOOK_NAME = "guard_customer_pii"
 
-# Tìm và import module pii_patterns dùng chung
 current_dir = os.path.dirname(os.path.abspath(__file__))
-project_dir = os.environ.get("CLAUDE_PROJECT_DIR", os.path.normpath(os.path.join(current_dir, "..", "..")))
+if current_dir not in sys.path:
+    sys.path.insert(0, current_dir)
+
+try:
+    import harness_layout as layout
+except ImportError:
+    import layout
+
+try:
+    import find_root
+except ImportError:
+    import office_root as find_root
+
+project_dir = layout.resolve_project_root()
 references_dir = os.path.join(project_dir, ".claude", "skills", "opc-wiki-source-of-truth", "references")
 if references_dir not in sys.path:
     sys.path.insert(0, references_dir)
@@ -33,36 +45,62 @@ except ImportError:
     sys.exit(2)
 
 
+import bash_parser
+
+MAX_SOURCE_FILE_BYTES = 2 * 1024 * 1024
+
+
 def is_dau_vao_path(path: str, cwd: str, project_dir: str) -> bool:
-    """Kiểm tra đường dẫn có nằm dưới thư mục DAU-VAO của dự án không (dùng chung §5.1 với hook 7)."""
+    """Kiểm tra đường dẫn có nằm ngay dưới ngăn đầu vào của dự án (CAC-DU-AN/<dự án>/DAU-VAO/ hoặc projects/<dự án>/inputs/) không."""
     if not path:
         return False
-    if not os.path.isabs(path):
-        full_path = os.path.normpath(os.path.join(cwd, os.path.expanduser(path)))
-    else:
-        full_path = os.path.normpath(path)
-
-    try:
-        rel = os.path.relpath(full_path, project_dir)
-    except ValueError:
-        rel = full_path
-
-    rel_norm = rel.replace('\\', '/')
-    parts = rel_norm.split('/')
-
-    # CAC-DU-AN/<tên-dự-án>/DAU-VAO/...
-    if len(parts) >= 3 and parts[0] == 'CAC-DU-AN' and parts[2] == 'DAU-VAO':
+    rel = bash_parser.canonical_path(path, cwd, project_dir)
+    if bash_parser.is_in_project_dau_vao(rel):
         return True
-
-    if '/DAU-VAO/' in rel_norm or rel_norm.endswith('/DAU-VAO'):
+    logical_rel = bash_parser.logical_rel_path(path, cwd, project_dir)
+    if bash_parser.is_in_project_dau_vao(logical_rel):
         return True
-
     return False
 
 
+DELETE_OR_EMPTY_REASONS = {
+    "rm target",
+    "git rm target",
+    "unlink target",
+    "rmdir target",
+    "truncate target",
+    "touch target",
+    "python os.unlink",
+    "python os.remove",
+    "python os.rmdir",
+    "python Path.unlink",
+    "python Path.rmdir",
+}
+
+
+def is_delete_or_empty_reason(reason: str) -> bool:
+    """Kiểm tra nhãn lý do có phải chỉ xoá, làm rỗng hay chạm tệp (không ghi nội dung khách) không."""
+    return reason in DELETE_OR_EMPTY_REASONS
+
+
 def extract_bash_write_targets(command: str, cwd: str, project_dir: str):
-    """Trích xuất các file đích mà lệnh Bash sẽ ghi vào (dùng chung §5.1 với hook 7)."""
+    """Trích xuất các file đích mà lệnh Bash sẽ ghi nội dung vào (bỏ qua đích chỉ xoá hay làm rỗng)."""
     targets = []
+    try:
+        commands, symlinks = bash_parser.parse_bash_script(command, cwd)
+        raw_targets = []
+        for sc in commands:
+            for t_path, reason in bash_parser.extract_write_targets(sc, symlinks):
+                raw_targets.append((t_path, reason, sc.cwd))
+        if raw_targets:
+            for t_path, reason, t_cwd in raw_targets:
+                if is_delete_or_empty_reason(reason):
+                    continue
+                targets.append((t_path, t_cwd))
+            return targets
+    except Exception:
+        pass
+
     sub_cmds = re.split(r'&&|\|\||;|\||\n', command)
     current_cwd = cwd
 
@@ -86,7 +124,7 @@ def extract_bash_write_targets(command: str, cwd: str, project_dir: str):
                 continue
             targets.append((dest, current_cwd))
 
-        # 2. Bắt các lệnh ghi: tee, cp, ln, mv, touch, truncate, sed -i, perl -i
+        # 2. Bắt các lệnh ghi nội dung: tee, cp, ln, mv, rsync, ditto, install, sed -i, perl -i
         tokens = cmd.split()
         if not tokens:
             continue
@@ -96,7 +134,7 @@ def extract_bash_write_targets(command: str, cwd: str, project_dir: str):
             for arg in tokens[1:]:
                 if not arg.startswith('-'):
                     targets.append((arg.strip('"\''), current_cwd))
-        elif base_cmd in ("cp", "ln"):
+        elif base_cmd in ("cp", "ln", "rsync", "ditto", "install"):
             non_flag_args = [a for a in tokens[1:] if not a.startswith('-')]
             if len(non_flag_args) >= 2:
                 targets.append((non_flag_args[-1].strip('"\''), current_cwd))
@@ -104,10 +142,6 @@ def extract_bash_write_targets(command: str, cwd: str, project_dir: str):
             non_flag_args = [a for a in tokens[1:] if not a.startswith('-')]
             for arg in non_flag_args:
                 targets.append((arg.strip('"\''), current_cwd))
-        elif base_cmd in ("touch", "truncate"):
-            for arg in tokens[1:]:
-                if not arg.startswith('-'):
-                    targets.append((arg.strip('"\''), current_cwd))
         elif base_cmd in ("sed", "perl"):
             if "-i" in tokens:
                 for arg in tokens[1:]:
@@ -115,6 +149,99 @@ def extract_bash_write_targets(command: str, cwd: str, project_dir: str):
                         targets.append((arg.strip('"\''), current_cwd))
 
     return targets
+
+
+def extract_copy_operations(command: str, cwd: str):
+    """Trích xuất danh sách (src_path, dst_path, cmd_cwd) cho cp, mv, rsync, ditto, install, cat >, và python shutil."""
+    ops = []
+    try:
+        commands, _ = bash_parser.parse_bash_script(command, cwd)
+    except Exception:
+        return ops
+
+    shutil_re = re.compile(
+        r'\bshutil\s*\.\s*(?:copy2?|copyfile|move)\s*\(\s*([\'"])(.*?)\1\s*,\s*([\'"])(.*?)\3'
+    )
+
+    for sc in commands:
+        base = sc.executable
+        words = sc.words
+
+        if base in ('cp', 'mv', 'rsync', 'ditto', 'install'):
+            non_flags = []
+            skip_next = False
+            for w in words[1:]:
+                if skip_next:
+                    skip_next = False
+                    continue
+                if base == 'install' and w in ('-m', '-o', '-g', '-S'):
+                    skip_next = True
+                    continue
+                if not w.startswith('-'):
+                    non_flags.append(w.strip("'\""))
+            if len(non_flags) >= 2:
+                dest = non_flags[-1]
+                for src in non_flags[:-1]:
+                    ops.append((src, dest, sc.cwd))
+
+        elif base == 'cat':
+            sources = [w.strip("'\"") for w in words[1:] if not w.startswith('-')]
+            dests = [
+                target.strip("'\"")
+                for op, target in sc.redirections
+                if op in ('>', '>>', '1>', '1>>') and target.strip("'\"") not in ('/dev/null', '&1', '&2')
+            ]
+            for dst in dests:
+                for src in sources:
+                    ops.append((src, dst, sc.cwd))
+
+        elif base in ('python', 'python3') or base.startswith('python3.'):
+            for idx, w in enumerate(words[1:], start=1):
+                if w.startswith('-') and 'c' in w and idx + 1 < len(words):
+                    py_code = words[idx + 1]
+                    for m in shutil_re.finditer(py_code):
+                        src = m.group(2)
+                        dst = m.group(4)
+                        if src and dst:
+                            ops.append((src, dst, sc.cwd))
+                    break
+
+    return ops
+
+
+def check_copied_sources_pii(command: str, cwd: str, project_dir: str) -> str:
+    """Đọc và quét PII trong ruột tệp nguồn khi chép hoặc dời tệp ra ngoài DAU-VAO/inputs."""
+    ops = extract_copy_operations(command, cwd)
+    for src, dst, op_cwd in ops:
+        if is_dau_vao_path(dst, op_cwd, project_dir):
+            continue
+
+        if not os.path.isabs(src):
+            src_full = os.path.normpath(os.path.join(op_cwd, os.path.expanduser(src)))
+        else:
+            src_full = os.path.normpath(os.path.expanduser(src))
+
+        if not os.path.isfile(src_full):
+            sys.stderr.write(f"[opc-harness:{HOOK_NAME}] nhắc: nguồn ({src}) không phải tệp thường hoặc không đọc được, cho qua.\n")
+            continue
+
+        try:
+            file_size = os.path.getsize(src_full)
+            if file_size >= MAX_SOURCE_FILE_BYTES:
+                sys.stderr.write(f"[opc-harness:{HOOK_NAME}] nhắc: tệp nguồn ({src}) quá cỡ (>= 2 MB), cho qua.\n")
+                continue
+            with open(src_full, "r", encoding="utf-8", errors="replace") as f:
+                src_content = f.read()
+        except Exception:
+            sys.stderr.write(f"[opc-harness:{HOOK_NAME}] nhắc: không đọc được tệp nguồn ({src}), cho qua.\n")
+            continue
+
+        has_pii, reasons = pii_patterns.scan_pii(src_content)
+        if has_pii:
+            reason_str = ", ".join(reasons)
+            return f"Tệp nguồn ({os.path.basename(src)}) chứa thông tin định danh cá nhân ({reason_str}) khi chép hoặc dời ra ngoài DAU-VAO. Hãy ẩn danh hoá dữ liệu khách hàng trước."
+
+    return ""
 
 
 def extract_all_strings(val) -> List[str]:
@@ -172,6 +299,11 @@ def check_pii(tool_name: str, tool_input: dict, cwd: str, project_dir: str) -> s
             reason_str = ", ".join(reasons)
             return f"Lệnh chứa thông tin định danh cá nhân ({reason_str}) nhắm vào đích ngoài DAU-VAO. Hãy ẩn danh hoá dữ liệu khách hàng trước."
 
+        # Quét PII trong ruột tệp nguồn của lệnh chép/dời
+        copied_violation = check_copied_sources_pii(cmd, cwd, project_dir)
+        if copied_violation:
+            return copied_violation
+
     return ""
 
 
@@ -190,7 +322,7 @@ def main():
         tool_name = data.get("tool_name", "")
         tool_input = data.get("tool_input", {})
         cwd = data.get("cwd", os.getcwd())
-        project_dir = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
+        project_dir = layout.resolve_project_root(cwd)
 
         violation = check_pii(tool_name, tool_input, cwd, project_dir)
         if violation:

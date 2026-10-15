@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DAU-VAO/b.md",
+    "content": "Gọi chị Lan 0912 345 678"
+  }
+}

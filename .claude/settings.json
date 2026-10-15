@@ -13,7 +13,8 @@
     ],
     "ask": [
       "Bash(python3 tools/inbox-reader/fetch_page_messages.py *)",
-      "Bash(/usr/bin/python3 tools/inbox-reader/fetch_page_messages.py *)"
+      "Bash(/usr/bin/python3 tools/inbox-reader/fetch_page_messages.py *)",
+      "Bash(*--dong-y*)"
     ]
   },
   "hooks": {
@@ -28,7 +29,7 @@
         ]
       },
       {
-        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep",
         "hooks": [
           {
             "type": "command",

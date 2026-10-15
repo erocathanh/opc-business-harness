@@ -17,7 +17,24 @@ if HOOKS_DIR not in sys.path:
 
 import bash_parser
 
+try:
+    import harness_layout as layout
+except ImportError:
+    import layout
+
+try:
+    import find_root
+except ImportError:
+    import office_root as find_root
+
 HOOK_NAME = "lock_raw_inputs"
+
+def get_inputs_label(rel_path: str) -> str:
+    parts = [p for p in rel_path.replace('\\', '/').split('/') if p and p != '.']
+    if len(parts) >= 3 and layout.is_inputs_dir(parts[2]):
+        return parts[2]
+    return layout.OPC_INPUTS_DIR
+
 
 def check_lock(tool_name: str, tool_input: dict, cwd: str, project_dir: str) -> str:
     # 1. Sửa tệp (Write, Edit, MultiEdit, NotebookEdit)
@@ -25,8 +42,11 @@ def check_lock(tool_name: str, tool_input: dict, cwd: str, project_dir: str) -> 
         file_path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
         if file_path:
             rel = bash_parser.canonical_path(file_path, cwd, project_dir)
-            if bash_parser.is_in_project_dau_vao(rel):
-                return f"Thư mục DAU-VAO ({file_path}) là dữ liệu thô gốc, cấm máy can thiệp ghi/sửa. Người chủ tự chép dữ liệu vào bằng Finder."
+            logical_rel = bash_parser.logical_rel_path(file_path, cwd, project_dir)
+            for cand in (rel, logical_rel):
+                if bash_parser.is_in_project_dau_vao(cand):
+                    in_label = get_inputs_label(cand)
+                    return f"Thư mục {in_label} ({file_path}) là dữ liệu thô gốc, không được phép máy can thiệp ghi/sửa. Người chủ tự chép dữ liệu vào bằng Finder."
 
     # 2. Lệnh Bash
     elif tool_name == "Bash":
@@ -37,11 +57,15 @@ def check_lock(tool_name: str, tool_input: dict, cwd: str, project_dir: str) -> 
         commands, symlinks = bash_parser.parse_bash_script(cmd, cwd)
 
         for sc in commands:
-            targets = bash_parser.extract_write_targets(sc, symlinks)
+            sc_symlinks = getattr(sc, 'symlinks', symlinks)
+            targets = bash_parser.extract_write_targets(sc, sc_symlinks)
             for target_path, reason in targets:
-                rel = bash_parser.canonical_path(target_path, sc.cwd, project_dir, symlinks)
-                if bash_parser.is_in_project_dau_vao(rel):
-                    return f"Lệnh có đích ghi nhắm vào thư mục DAU-VAO ({target_path}) bị chặn. Dữ liệu thô chỉ được đọc, không được ghi đè hay sửa đổi bằng lệnh shell."
+                rel = bash_parser.canonical_path(target_path, sc.cwd, project_dir, sc_symlinks)
+                logical_rel = bash_parser.logical_rel_path(target_path, sc.cwd, project_dir)
+                for cand in (rel, logical_rel):
+                    if bash_parser.is_in_project_dau_vao(cand):
+                        in_label = get_inputs_label(cand)
+                        return f"Lệnh có đích ghi nhắm vào thư mục {in_label} ({target_path}) bị chặn. Dữ liệu thô chỉ được đọc, không được ghi đè hay sửa đổi bằng lệnh shell."
 
     return ""
 
@@ -60,7 +84,7 @@ def main():
         tool_name = data.get("tool_name", "")
         tool_input = data.get("tool_input", {})
         cwd = data.get("cwd", os.getcwd())
-        project_dir = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
+        project_dir = layout.resolve_project_root(cwd)
 
         violation = check_lock(tool_name, tool_input, cwd, project_dir)
         if violation:

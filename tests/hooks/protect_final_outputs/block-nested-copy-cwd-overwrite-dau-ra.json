@@ -1,0 +1,9 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "cwd": "CAC-DU-AN/BAN-SAO-LONG",
+  "tool_input": {
+    "file_path": "../THU-SU-THAT/DAU-RA/bao-cao.md",
+    "content": "de"
+  }
+}
