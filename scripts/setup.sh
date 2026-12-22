@@ -36,17 +36,35 @@ echo "--- Khởi tạo dự án THU-SU-THAT/ ---"
 THU_DIR="$ROOT/CAC-DU-AN/THU-SU-THAT"
 MAU_DIR="$ROOT/CAC-DU-AN/DU-AN-MAU-SU-THAT"
 
-mkdir -p "$THU_DIR/DAU-VAO/tin-nhan-khach"
+mkdir -p "$THU_DIR/DAU-VAO"
 mkdir -p "$THU_DIR/DANG-LAM"
 mkdir -p "$THU_DIR/DAU-RA"
 mkdir -p "$THU_DIR/THAM-KHAO"
 mkdir -p "$THU_DIR/BAN-MAU"
 
+# Populate sample DAU-VAO files only when destination has zero non-.gitkeep files
+THU_DAU_VAO_COUNT="$(find "$THU_DIR/DAU-VAO" -type f ! -name '.gitkeep' 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$THU_DAU_VAO_COUNT" -eq 0 ] && [ -d "$MAU_DIR/DAU-VAO" ]; then
+    # Copy sample files byte-for-byte preserving relative directories and spaces in paths
+    while IFS= read -r -d '' src_file; do
+        rel_path="${src_file#"$MAU_DIR/DAU-VAO/"}"
+        dest_file="$THU_DIR/DAU-VAO/$rel_path"
+        mkdir -p "$(dirname "$dest_file")"
+        cp -p "$src_file" "$dest_file"
+    done < <(find "$MAU_DIR/DAU-VAO" -type f ! -name '.gitkeep' -print0)
+    COPIED_COUNT="$(find "$THU_DIR/DAU-VAO" -type f ! -name '.gitkeep' 2>/dev/null | wc -l | tr -d ' ')"
+    echo "✅ Đã chép $COPIED_COUNT tệp dữ liệu mẫu vào CAC-DU-AN/THU-SU-THAT/DAU-VAO"
+else
+    echo "ℹ️ THU-SU-THAT đã có dữ liệu, giữ nguyên"
+fi
+
 if [ -d "$MAU_DIR" ]; then
-    # Sao chép các tệp từ mẫu nếu đích chưa có
+    # Copy remaining top-level project files from template without overwriting or copying .gitkeep
     for item in "$MAU_DIR"/*; do
         [ -e "$item" ] || continue
         base="$(basename "$item")"
+        [ "$base" = ".gitkeep" ] && continue
+        [ "$base" = "DAU-VAO" ] && continue
         if [ ! -e "$THU_DIR/$base" ]; then
             cp -R "$item" "$THU_DIR/$base"
         fi

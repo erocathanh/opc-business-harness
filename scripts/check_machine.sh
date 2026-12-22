@@ -141,7 +141,8 @@ case "$ROOT" in
 esac
 
 # 10. Tuỳ chọn: Thư mục sao lưu backups (nếu có) quyền 700
-BACKUP_DIR="$HOME/.opc-backups"
+# Match backup.sh OPC_BACKUP_ROOT default path
+BACKUP_DIR="${OPC_BACKUP_ROOT:-$HOME/opc-business-harness-backups}"
 if [ -d "$BACKUP_DIR" ]; then
     PERMS="$(stat -f "%Lp" "$BACKUP_DIR" 2>/dev/null || echo "777")"
     if [ "$PERMS" != "700" ]; then

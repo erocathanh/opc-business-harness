@@ -58,3 +58,13 @@ fi
 
 echo "========================================="
 echo "✅ Cập nhật và kiểm tra toàn bộ hệ thống hoàn tất!"
+
+# Remind when trial project DAU-VAO has no non-.gitkeep files (do not invoke setup.sh automatically)
+THU_DAU_VAO_DIR="$ROOT/CAC-DU-AN/THU-SU-THAT/DAU-VAO"
+THU_DAU_VAO_FILES=0
+if [ -d "$THU_DAU_VAO_DIR" ]; then
+    THU_DAU_VAO_FILES="$(find "$THU_DAU_VAO_DIR" -type f ! -name '.gitkeep' 2>/dev/null | wc -l | tr -d ' ')"
+fi
+if [ "$THU_DAU_VAO_FILES" -eq 0 ]; then
+    echo "Dự án mẫu THU-SU-THAT đang trống. Chạy /bin/bash scripts/setup.sh để có dữ liệu mẫu, tệp của anh chị giữ nguyên."
+fi

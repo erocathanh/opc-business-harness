@@ -1,6 +1,6 @@
 # Hướng dẫn ghép dữ liệu từ CLAUDE-WORKSPACE cũ
 
-> Dành cho anh chị đã có thư mục `CLAUDE-WORKSPACE` từ Bài tập 5 và muốn chuyển dữ liệu sang bộ khung mới `opc-business-harness`.
+> Dành cho anh chị đã có thư mục `CLAUDE-WORKSPACE` hoặc `bai-tap-6-claude-workspace` từ lớp CLAUDE MASTER và muốn chuyển dữ liệu sang bộ khung mới `opc-business-harness`.
 > Từ đây, toàn bộ hoạt động chỉ dùng **MỘT bộ não duy nhất**.
 
 ---
@@ -20,7 +20,8 @@ Thực hiện sao chép các tệp dữ liệu thật của anh chị vào repo 
 
 ⚠️ **Lưu ý quan trọng:**
 - CHÉP từng phần, **KHÔNG kéo thả đè cả thư mục** để tránh ghi đè làm mất cấu hình an toàn mới (.claude/, scripts/, hooks...).
-- Nếu Finder hỏi trùng tên, luôn chọn **Giữ cả hai (Keep Both)** hoặc kiểm tra kỹ trước khi thay thế.
+- Finder hỏi trùng tên ở `BO-NHO.md`, `BANG-DIEU-KHIEN.md` hoặc thư mục `DU-AN-01` (vì anh chị đã lỡ chạy `setup.sh` trước): chọn **Thay thế**. Các bản có sẵn trong bộ khung còn trống, bản cũ của anh chị đã nằm trong tệp `.zip` ở Bước 1. Đã ghi gì vào bản mới thì chép phần đó sang bản cũ trước.
+- Các tệp và thư mục khác bị trùng tên: chọn **Giữ cả hai (Keep Both)** hoặc xem kỹ trước khi thay thế.
 
 ## 3. Bước 3 — Chạy khởi tạo hệ thống
 Mở ứng dụng Terminal và chạy:

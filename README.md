@@ -20,15 +20,40 @@
 
 ### Bước 1 — Chuẩn bị máy Mac
 Bộ khung tương thích tốt nhất với **macOS 13 (Ventura) trở lên** và ứng dụng **Terminal**.
-Đảm bảo máy đã cài Command Line Tools và Claude Code CLI:
+Cài Command Line Tools của Apple (đã có sẵn thì màn hình báo «already installed», anh chị đi tiếp):
 ```bash
 xcode-select --install
+```
+
+Cài Claude Code bản gõ trong Terminal. Claude Code cần tài khoản Claude trả phí (Pro, Max, Ultra, Team, Enterprise) hoặc tài khoản Console; gói miễn phí không dùng được. Hướng dẫn chính chủ: https://code.claude.com/docs/en/setup
+
+**Cách 1, dễ nhất: nhờ Claude cài giúp.** Mở ứng dụng Claude trên máy Mac (Claude Desktop), bấm tab **Code**, chọn **Local**, chọn một thư mục bất kỳ trên máy rồi dán câu dưới đây. Claude hỏi trước khi chạy lệnh hay sửa tệp `~/.zshrc` thì anh chị đọc rồi bấm đồng ý.
+
+```text
+Cài giúp tôi Claude Code bản gõ trong Terminal lên máy Mac này. Làm lần lượt:
+1. Mở một phiên zsh mới, gõ claude --version. Ra số bản nghĩa là máy đã có: báo tôi số bản rồi dừng.
+2. Chưa có thì chạy lệnh cài chính chủ của Anthropic: curl -fsSL https://claude.ai/install.sh | bash
+3. Thư mục ~/.local/bin chưa có trong PATH thì thêm đúng một dòng export PATH="$HOME/.local/bin:$PATH" vào cuối tệp ~/.zshrc, giữ nguyên các dòng cũ.
+4. Mở một phiên zsh mới khác, gõ lại claude --version để chắc chắn đã chạy được.
+Không dùng sudo, không cài thêm thứ gì khác. Xong thì báo tôi số bản và nhắc tôi mở cửa sổ Terminal mới, gõ claude rồi đăng nhập.
+```
+
+**Cách 2: tự dán vào Terminal.** Lúc tải, màn hình không hiện gì, anh chị cứ chờ.
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+Cài xong thì mở một cửa sổ Terminal mới, gõ `claude` và đăng nhập theo hướng dẫn trên trình duyệt. Terminal báo `command not found: claude` thì dán thêm dòng này, rồi mở lại một cửa sổ Terminal mới:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
 ### Bước 2 — Đặt repo vào máy
 Tải hoặc clone repo về thư mục cá nhân trên máy của anh chị (ví dụ `~/opc-business-harness`).
 
-> 💡 **Đã có thư mục CLAUDE-WORKSPACE từ Bài tập 5?**
+> 💡 **Đã có thư mục `CLAUDE-WORKSPACE` hoặc `bai-tap-6-claude-workspace` từ lớp CLAUDE MASTER?**
 > Xem ngay tệp [HUONG-DAN-GHEP.md](HUONG-DAN-GHEP.md): nén thư mục cũ thành `.zip` → CHÉP (không kéo thả đè) `BO-NHO.md`, `BANG-DIEU-KHIEN.md` và các dự án trong `CAC-DU-AN/` cũ vào repo TRƯỚC khi chạy `setup.sh` (script sẽ không ghi đè tệp đã có) → từ đó chỉ dùng duy nhất MỘT bộ não.
 
 ### Bước 3 — Khởi tạo và kiểm tra môi trường
@@ -45,6 +70,9 @@ Mở ứng dụng **Terminal** (chạy đúng tại thư mục gốc của repo)
 cd ~/opc-business-harness
 claude
 ```
+
+⚠️ **Luôn mở Claude Code tại thư mục gốc `~/opc-business-harness`.** Mở ở thư mục con, ví dụ `CAC-DU-AN/DU-AN-01`, thì không hook nào chạy. Bộ khung có dặn AI báo anh chị rồi dừng lại, nhưng đó là lời dặn, không phải rào chặn. Hôm sau quay lại làm tiếp cũng gõ `cd ~/opc-business-harness` trước rồi mới gõ `claude`: vừa mở Terminal đã gõ `claude` là đang đứng ở thư mục cá nhân, không có hook, không có bộ nhớ, cũng không có câu báo nào.
+
 - Khi Claude Code hỏi có tin cậy thư mục này không, bấm **Đồng ý**.
 - Gõ lệnh `/context` để kiểm tra: mục `Memory files` phải nạp đầy đủ `CLAUDE.md` cùng các tệp liên kết trong `CLAUDE-MASTER/`.
 - Dán câu kích hoạt mẫu để thử nghiệm trên dự án mẫu:
@@ -77,7 +105,7 @@ claude
 - **Gỡ cài đặt hoàn toàn:**
   ① Nếu đã cài lịch ngầm, chạy `/bin/bash automation/mac/uninstall_launchd.sh` TRƯỚC.
   ② Xoá thư mục `opc-business-harness` bằng Finder.
-  ③ Thư mục sao lưu `~/.opc-backups` giữ lại hoặc xoá tuỳ ý anh chị.
+  ③ Thư mục sao lưu `~/opc-business-harness-backups` (hoặc đường dẫn đặt qua biến `OPC_BACKUP_ROOT`) giữ lại hoặc xoá tuỳ ý anh chị.
 - **Lưu ý bảo mật về Fork:**
   KHÔNG bấm Fork repo này trên GitHub để chứa dữ liệu kinh doanh của anh chị. Bản fork của một repo công khai cũng sẽ là công khai! Hãy nhân bản (clone) về máy cá nhân hoặc tạo kho riêng tư (Private repo) của riêng mình.
 - **Hệ điều hành Windows:**
@@ -88,6 +116,8 @@ claude
 ## 5. Giới hạn an toàn — Hook KHÔNG bắt được gì
 
 Các hook an toàn của bộ khung được thiết kế để phân tích tĩnh và chặn các mẫu chuỗi viết thẳng (literal strings) trong lệnh shell và nội dung tệp. Hook **KHÔNG bắt được**:
+- **Mở Claude Code sai thư mục:** Claude Code chỉ nạp `.claude/settings.json` ở đúng thư mục mở phiên. Mở ở thư mục con thì cả 8 hook và các luật quyền đều không chạy, chỉ còn lời dặn trong `CLAUDE.md` bảo AI báo anh chị rồi dừng lại. Thấy AI báo «đang mở ở thư mục con» thì thoát ra, `cd ~/opc-business-harness` rồi gõ lại `claude`.
+- **Thao tác trên trình duyệt:** AI bấm nút Đăng hay Gửi bằng công cụ điều khiển trình duyệt thì hook không hỏi. Anh chị tự xem trước khi cho AI dùng trình duyệt.
 - **URL dựng động lúc chạy:** Ví dụ URL chia nhỏ vào nhiều biến shell rồi ghép lại (`u="https://graph.facebook.com"; v="/messages"; curl $u$v`).
 - **Chuỗi bị che giấu / mã hoá động:** Ví dụ chuỗi bị băm base64 hoặc sinh ra từ mã lệnh chạy trong bộ nhớ (`echo ... | base64 -d | sh`).
 - **Thực thi qua công cụ bên thứ ba chưa khai báo:** Các lệnh gọi qua socket, tiến trình con phức tạp nằm ngoài các công cụ đã được gán hook trong `.claude/settings.json`.

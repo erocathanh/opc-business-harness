@@ -4,6 +4,42 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 
 ---
 
+## [v17.6] — 2026-12-22
+
+`scripts/check_manifest.sh` hết báo nhầm «có trong kho nhưng không có trong MANIFEST». Trước đây phần tra tên tệp có lúc sai dù bộ khung vẫn đủ tệp, làm `scripts/update.sh` dừng với dấu ❌.
+
+---
+
+## [v17.5] — 2026-12-22
+
+Bước 1 của `README.md` có thêm cách nhờ ứng dụng Claude trên máy Mac cài giúp Claude Code CLI (một câu lệnh để chép), và dòng chữa lỗi `command not found: claude`: bộ cài của Anthropic đặt lệnh ở `~/.local/bin` nhưng không tự thêm thư mục này vào PATH.
+
+---
+
+## [v17.4] — 2026-12-22
+
+Hoàn thiện năm câu hướng dẫn trong `README.md` và `HUONG-DAN-GHEP.md`: ghi rõ chờ lúc tải và mở cửa sổ Terminal mới sau khi cài Claude Code; nhắc `cd ~/opc-business-harness` mỗi lần quay lại làm tiếp; bổ sung tên thư mục `bai-tap-6-claude-workspace` từ lớp CLAUDE MASTER; và mở rộng hướng dẫn chọn **Thay thế** cho cả thư mục `DU-AN-01` trống khi lỡ chạy `setup.sh` trước.
+
+---
+
+## [v17.3] — 2026-12-22
+
+Đính chính ba câu trong `README.md` (Bước 1, Bước 4 và Mục 5) để nói rõ cài Claude Code bằng lệnh bên dưới và phân biệt rào chặn với lời dặn ở `CLAUDE.md` khi mở ở thư mục con.
+
+---
+
+## [v17.2] — 2026-12-22
+
+Cập nhật hướng dẫn ở `README.md` và `HUONG-DAN-GHEP.md`: bổ sung cách cài Claude Code và lưu ý cần gói trả phí ở Bước 1; nhắc mở Claude Code đúng tại thư mục gốc `~/opc-business-harness` ở Bước 4 và đưa thêm hai giới hạn vào đầu Mục 5 (mở sai thư mục và thao tác trên trình duyệt); hướng dẫn chọn **Thay thế** cho `BO-NHO.md` và `BANG-DIEU-KHIEN.md` trống khi lỡ chạy `setup.sh` trước ở `HUONG-DAN-GHEP.md`.
+
+---
+
+## [v17] — 2026-12-22
+
+Sửa `scripts/setup.sh` để chép đủ dữ liệu mẫu (không chép `.gitkeep`) vào `CAC-DU-AN/THU-SU-THAT/DAU-VAO` khi ngăn này chưa có tệp và giữ nguyên nếu đã có tệp của người dùng; đồng bộ tên thư mục sao lưu `~/opc-business-harness-backups` (kèm biến `OPC_BACKUP_ROOT`) trong `README.md` và `scripts/check_machine.sh`; đổi email mẫu trong `scripts/test_hooks.sh` sang `lan.nguyen@example.com`; và bổ sung dòng nhắc ở cuối `scripts/update.sh` khi `THU-SU-THAT/DAU-VAO` đang trống. Ở bản v17.1, đồng bộ tiếp tên thư mục sao lưu `~/opc-business-harness-backups` trong `tools/inbox-reader/README.md`.
+
+---
+
 ## [v16] — 2026-10-15
 
 Gom các cờ `-C <thư mục>` của `git` trong `bash_parser` để tính đúng đường đích `git rm` và `git mv`, nhận diện đích ngầm `cwd/basename(nguồn)` cho `ln` một toán hạng, và chặn tạo liên kết cứng từ tệp khoá qua `ln` (một hoặc hai toán hạng, không `-s`) cùng `cp -l`/`cp --link` (vẫn cho phép liên kết mềm đặt ngoài vùng khoá).

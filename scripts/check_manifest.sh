@@ -69,6 +69,19 @@ size_file() {
   fi
 }
 
+# Is this file name in the list read from MANIFEST.md?
+# Not "printf | grep -q": grep stops at the first match, printf then dies on the closed pipe,
+# and with pipefail a listed file was reported as missing.
+is_listed() {
+  case "$listed
+" in
+    *"
+$1
+"*) return 0 ;;
+  esac
+  return 1
+}
+
 # Chế độ ghi lại MANIFEST (--write)
 if [ "$WRITE_MODE" -eq 1 ]; then
   if [ "$use_git" -ne 1 ]; then
@@ -142,7 +155,7 @@ done < "$MAN"
 if [ "$use_git" -eq 1 ]; then
   extra=$(git ls-files | while IFS= read -r f; do
     [ "$f" = "$MAN" ] && continue
-    printf '%s\n' "$listed" | grep -qxF -- "$f" || echo "$f"
+    is_listed "$f" || echo "$f"
   done)
   if [ -n "$extra" ]; then
     printf '%s\n' "$extra" | sed 's/^/FAIL có trong kho nhưng không có trong MANIFEST: /'

@@ -1,6 +1,6 @@
-# MANIFEST — opc-business-harness (2026-10-15 06:11 London)
+# MANIFEST — opc-business-harness (2026-12-22 23:33 London)
 
-Băm từ commit `6b25763` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
+Băm từ commit `f850abd` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
 
 md5(8)    cỡ(byte)  tệp
 ab041e6e      47314  .claude/hooks/bash_parser.py
@@ -39,24 +39,24 @@ e0156f57       1081  CAC-DU-AN/DU-AN-MAU-SU-THAT/DU-AN.md
 d41d8cd9          0  CAC-DU-AN/DU-AN-MAU-SU-THAT/THAM-KHAO/.gitkeep
 96a0c6ea        504  CAC-DU-AN/DU-AN-MAU-SU-THAT/nhat-ky.md
 ad5fd2f0       1446  CAC-DU-AN/README.md
-ea758e36      29039  CHANGELOG.md
+3d73b5c0      31632  CHANGELOG.md
 30792eb7       5271  CLAUDE-MASTER/BANG-DIEU-KHIEN.template.md
 4f043fde       1982  CLAUDE-MASTER/BO-NHO.template.md
 89f66317      13767  CLAUDE-MASTER/CLAUDE.md
 d41d8cd9          0  CLAUDE-MASTER/LUU-TRU/.gitkeep
 9e033789       2300  CLAUDE.md
-e29a973e       2502  HUONG-DAN-GHEP.md
+f3fa1523       2922  HUONG-DAN-GHEP.md
 f5a53c7a      19347  LICENSE
-ac27fc8c       8805  README.md
+c1bc1795      12016  README.md
 fc16d82a       3555  automation/mac/install_launchd.sh
 b70ee360        837  automation/mac/uninstall_launchd.sh
 9aa568f5       1336  scripts/backup.sh
-8d638aaf       6334  scripts/check_machine.sh
-8ba95105       3768  scripts/check_manifest.sh
+326bcfd2       6417  scripts/check_machine.sh
+9351b3a8       4029  scripts/check_manifest.sh
 b00a4a42       1062  scripts/daily_check.sh
-7f904f46       4363  scripts/setup.sh
-40e1fc3e      22898  scripts/test_hooks.sh
-02f8e750       2518  scripts/update.sh
+be180e80       5396  scripts/setup.sh
+9760f3f8      22900  scripts/test_hooks.sh
+f818382a       3038  scripts/update.sh
 7eaf8387        116  tests/hooks/block_external_scan/allow-H086.json
 61257894        117  tests/hooks/block_external_scan/allow-H087.json
 5f3b11bb        132  tests/hooks/block_external_scan/allow-H088.json
@@ -450,6 +450,6 @@ bfbf89d7        278  tests/hooks/remind_cross_check/remind-dang-lam-missing-sect
 8ee81b08        371  tests/hooks/remind_cross_check/remind-header-in-sentence.json
 ab7086b8        242  tests/hooks/remind_cross_check/remind-uppercase-filename.json
 5a6af2ef       3330  tests/inbox_reader/mau-hop-thu.json
-8a7bd910      11530  tools/inbox-reader/README.md
+e989302e      11546  tools/inbox-reader/README.md
 ef11ce40     173935  tools/inbox-reader/fetch_page_messages.py
 ba138f53       8907  tools/inbox-reader/save_token.py

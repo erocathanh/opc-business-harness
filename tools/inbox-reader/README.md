@@ -94,7 +94,7 @@ Không đặt tên dự án trùng tên dự án mẫu, kể cả viết thườ
 ## 5. Dữ liệu tin nhắn và Trách nhiệm bảo mật
 
 - **Mục đích sử dụng:** Dữ liệu tin nhắn chỉ được dùng nội bộ để thấu hiểu nhu cầu và nâng cao chất lượng phục vụ khách hàng. Tuyệt đối không dùng để dựng hồ sơ quảng cáo trái phép hay mua bán dữ liệu.
-- **Xoá dữ liệu:** Khi không còn nhu cầu phân tích, hãy chủ động xoá các tệp `hop-thu_*.jsonl` trong thư mục dự án và cả trong thư mục sao lưu (`~/.opc-backups`). Nếu khách hàng yêu cầu xoá dữ liệu cá nhân, người chủ có trách nhiệm xoá triệt để ở cả hai nơi.
+- **Xoá dữ liệu:** Khi không còn nhu cầu phân tích, hãy chủ động xoá các tệp `hop-thu_*.jsonl` trong thư mục dự án và cả trong thư mục sao lưu (`~/opc-business-harness-backups`). Nếu khách hàng yêu cầu xoá dữ liệu cá nhân, người chủ có trách nhiệm xoá triệt để ở cả hai nơi.
 - **Bảo mật token:** Giữ kín token trên máy cá nhân, không chia sẻ hay chụp ảnh màn hình chứa token.
 - **Tuân thủ chính sách:** Việc đưa nội dung tin nhắn cho các dịch vụ AI xử lý thuộc trách nhiệm của người chủ, cần đảm bảo tuân thủ Điều khoản Nền tảng Meta:
   - https://developers.facebook.com/terms
