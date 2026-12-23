@@ -71,7 +71,7 @@ Rào an toàn và bộ nhớ chỉ chạy khi phiên mở ở đúng `~/opc-busi
    - `prompt`: «Đọc `CAI-CUNG-AI.md`, làm tiếp từ Bước 6 cùng người học.»
    - `background`: người học là ai, bán gì, đã làm xong những bước nào, tên gọi tắt không dấu
 2. App báo mở được rồi mới nói với người học: «Phiên «Chỗ làm việc · Bài tập 2» nằm ở cột bên trái, anh chị bấm vào đó để làm tiếp. App hỏi có tin thư mục này không thì bấm đồng ý.» Rồi dừng ở phiên này.
-3. Máy không có công cụ đó, hay app báo lỗi: nói thật là em không tự mở được, rồi nhờ người học bấm New session, chọn thư mục `opc-business-harness`, rồi dán câu này: «Đọc CAI-CUNG-AI.md, làm tiếp từ Bước 6 cùng tôi.»
+3. Máy không có công cụ đó, app báo lỗi, hay người học nói không thấy phiên mới: nói thật là em chưa mở được, rồi nhờ người học bấm New session, chọn thư mục `opc-business-harness`, dán câu này: «Đọc CAI-CUNG-AI.md, làm tiếp từ Bước 6 cùng tôi.»
 
 ## Bước 6. Kiểm ở phiên mới
 
@@ -91,8 +91,7 @@ Rào an toàn và bộ nhớ chỉ chạy khi phiên mở ở đúng `~/opc-busi
 1. Hỏi một việc kinh doanh thật đang cần làm tuần này, kèm lựa chọn A, B, C theo điều đã biết về họ và D là «khác». Không lấy việc giả.
 2. Làm việc đó trong `CAC-DU-AN/DU-AN-01/`. Bản nháp đặt tên theo luật của bộ khung, ví dụ `tin-hoi-lai-khach_v01_20270106.md`, bản sửa là `_v02_`. Đưa kết quả lần đầu, rồi hỏi người học chê một điểm: từ ngữ, độ dài hay cách nói. Sửa theo, rồi hỏi: được chưa.
 3. Người học ưng thì ghi `CAC-DU-AN/DU-AN-01/DANG-LAM/may-da-chay_<tên gọi tắt>.md`, tên không dấu, ví dụ `may-da-chay_Hoa.md`. Tệp có năm phần: bối cảnh, việc đã giao, kết quả lần đầu, câu chê, kết quả sau khi sửa. Bỏ tên và số điện thoại của khách. Tên tệp này là ngoại lệ của luật đặt tên trong bộ khung, vì trang nộp bài đọc theo tên đó. Đã có tệp cùng tên thì giữ nguyên tệp cũ, ghi tệp mới vào thư mục `nop-lan-02` cạnh đó.
-4. In đường dẫn đầy đủ của tệp, rồi chạy `open -R "<đường dẫn tệp>"` để cửa sổ Finder hiện đúng tệp đó. Nhắc người học chụp màn hình phiên này, che tên và tin nhắn của khách nếu có, rồi nộp tệp và ảnh ở https://nop-bai.aiboss.vn/nop/opc-bt/1 (bài này ở đó mang số 1)
-
+4. In đường dẫn đầy đủ của tệp, rồi chạy `open -R "<đường dẫn tệp>"` để cửa sổ Finder hiện đúng tệp đó. Nhắc người học chụp màn hình phiên này, che tên và tin nhắn của khách nếu có, rồi nộp tệp và ảnh ở https://nop-bai.aiboss.vn/nop/opc-bt/1 (trang mở ra ghi «Bài tập 2»).
 5. Người học đang làm lần lượt các bài của khoá thì hỏi: A nộp bài này trước · B làm tiếp Bài tập 3 · C nghỉ. Chọn B thì đọc `bai-tap-3-hai-ho-so/LAM-BAI-CUNG-AI.md` trong kho bài tập https://github.com/EROCA-THANH/opc-nop-bai (chưa vào được thì đọc https://github.com/erocathanh/opc-bai-tap) và làm ngay trong phiên này.
 
 Không cài lịch chạy ngầm 07:00 trong bài này.
