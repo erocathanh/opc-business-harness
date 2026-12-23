@@ -40,7 +40,7 @@ Nếu chưa có tài liệu phong cách riêng, sử dụng bốn thiết lập 
 
 ## Ba điều AI không được tự quyết
 
-Dùng cho lượt chạy khi tôi vắng mặt. Còn ô trong ngoặc vuông thì lượt đó dừng ngay. Làm Bài tập 1 chưa cần điền.
+Dùng cho lượt chạy khi tôi vắng mặt. Còn ô trong ngoặc vuông thì lượt đó dừng ngay. Mới dựng chỗ làm việc thì chưa cần điền.
 
 - AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]
 - AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]

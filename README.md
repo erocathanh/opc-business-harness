@@ -57,7 +57,11 @@ Dán dòng này vào Terminal để tải bộ khung về thư mục `~/opc-busi
 git clone https://github.com/erocathanh/opc-business-harness.git ~/opc-business-harness
 ```
 
-Đã có thư mục `~/opc-business-harness` từ trước thì không tải lại, làm theo mục 4 («Đang dùng bản cũ»).
+Terminal báo `already exists` nghĩa là máy đã có một thư mục trùng tên. Dán dòng này để đổi tên thư mục đó, rồi dán lại lệnh tải ở trên. Tệp bên trong vẫn còn nguyên:
+
+```bash
+mv ~/opc-business-harness ~/opc-business-harness-cu-$(date +%y%m%d-%H%M)
+```
 
 > 💡 **Đã có thư mục `CLAUDE-WORKSPACE` hoặc `bai-tap-6-claude-workspace` từ lớp CLAUDE MASTER?**
 > Xem ngay tệp [HUONG-DAN-GHEP.md](HUONG-DAN-GHEP.md): nén thư mục cũ thành `.zip` → CHÉP (không kéo thả đè) `BO-NHO.md`, `BANG-DIEU-KHIEN.md` và các dự án trong `CAC-DU-AN/` cũ vào repo TRƯỚC khi chạy `setup.sh` (script sẽ không ghi đè tệp đã có) → từ đó chỉ dùng duy nhất MỘT bộ não.
@@ -129,7 +133,7 @@ Chỉ thử trên dự án mẫu này. Lỡ mất tệp thì chạy lại `/bin/
   /bin/bash scripts/setup.sh
   ```
   *(Tệp khung bị sửa thì script cất bản của anh chị vào CLAUDE-MASTER/LUU-TRU/ rồi in sẵn hai lệnh làm tiếp.)*
-- **Đang dùng bản cũ (trước v18), hoặc lệnh cập nhật dừng vì tệp khung đã bị sửa:** mở Claude Code tại thư mục này rồi dán nguyên câu dưới.
+- **Lệnh cập nhật dừng vì tệp khung đã bị sửa:** mở Claude Code tại thư mục này rồi dán nguyên câu dưới.
   ```text
   Cập nhật bộ khung giúp tôi, làm lần lượt từng bước, bước nào báo lỗi thì dừng và nói cho tôi biết:
   1. Chạy: git status --porcelain
