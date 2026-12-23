@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "OPC_HARNESS_DEV=1 sed -i '' 's/a/b/' README.md"
+  }
+}

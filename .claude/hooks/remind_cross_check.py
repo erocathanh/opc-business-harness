@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Hook 8: remind_cross_check.py
+# Use raw docstring so regex backslash examples (\s) do not emit SyntaxWarning.
+r"""Hook 8: remind_cross_check.py
 Nhắc nhở kiểm tra chéo và đối soát chi tiết lược bỏ sau khi ghi/sửa tệp sự thật vận hành.
 
 Cập nhật theo BỔ SUNG-01:

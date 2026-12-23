@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "install -m 755 CAC-DU-AN/THU-SU-THAT/DANG-LAM/a.md scripts/setup.sh"
+  }
+}

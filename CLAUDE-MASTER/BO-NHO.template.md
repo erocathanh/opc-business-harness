@@ -37,3 +37,11 @@ Nếu chưa có tài liệu phong cách riêng, sử dụng bốn thiết lập 
 
 - [Thông tin nhạy cảm không được đưa ra ngoài — ví dụ: tên khách hàng, mức lương, số liệu tài chính chưa công bố]
 - [Thói quen hoặc lỗi tôi không muốn Claude lặp lại]
+
+## Ba điều AI không được tự quyết
+
+Dùng cho lượt chạy khi tôi vắng mặt. Còn ô trong ngoặc vuông thì lượt đó dừng ngay. Làm Bài tập 1 chưa cần điền.
+
+- AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]
+- AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]
+- AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]

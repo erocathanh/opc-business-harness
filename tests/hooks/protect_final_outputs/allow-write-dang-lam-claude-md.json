@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/DU-AN-01/DANG-LAM/claude.md",
+    "content": "# ghi chú dự án"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Số đầu:\n0912\n1800 lượt xem tuần này."
+  }
+}

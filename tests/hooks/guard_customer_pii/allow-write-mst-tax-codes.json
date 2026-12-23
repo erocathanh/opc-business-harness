@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Hoá đơn ghi MST 0312345678, MST: 0700123456, Mã số thuế: 0312345678, mã số doanh nghiệp 0312345678-001."
+  }
+}

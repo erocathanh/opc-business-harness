@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Mã đơn: don-20261203-073527-8778 · bản v03 76403577 · bao-gia v03 20261223 · số mẫu 033789 2300."
+  }
+}

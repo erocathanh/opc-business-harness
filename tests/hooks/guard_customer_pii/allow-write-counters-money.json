@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "1.800 lượt xem, 40/1800 đơn, doanh số 5.970.000 đồng, 912.345.678 đồng, 912,345,678 VND, giá 912345678đ."
+  }
+}

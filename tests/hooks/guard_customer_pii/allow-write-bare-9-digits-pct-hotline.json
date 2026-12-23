@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Mã 912345678 tăng +20% so với tháng trước, kênh khác +84%, tổng đài 1900 1234, ba bốn hôm nữa làm một hai ba bốn năm bước."
+  }
+}

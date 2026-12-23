@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "rsync -a CAC-DU-AN/DU-AN-01/ /tmp/ban-sao/"
+  }
+}

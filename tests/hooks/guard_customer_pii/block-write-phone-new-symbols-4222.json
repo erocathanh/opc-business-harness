@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Số có dấu nối mới: 0912·345·678 · 0912•345•678 · 0912*345*678 · 0912~345~678 · 0912/34/56/78."
+  }
+}

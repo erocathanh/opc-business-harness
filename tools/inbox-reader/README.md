@@ -24,7 +24,7 @@ Bộ công cụ hỗ trợ người chủ doanh nghiệp tải và lưu trữ ph
 Những dữ liệu và trường hợp bộ đọc chưa thể che tự động:
 - Biệt danh và tên người thứ ba không có trong hai nguồn tên (`CLAUDE-MASTER/ten-that.txt` và tên khách trong phản hồi Meta).
 - Tên gọi dưới 3 ký tự.
-- Số điện thoại viết bằng chữ, viết dạng `(091) 234 5678`, `091/234/5678`, hoặc đi liền chữ `đ`.
+- Số điện thoại thiếu số 0 ở đầu mà không có chữ gợi ý đứng cạnh, trộn chữ với số, tách sang nhiều tin hoặc kiểu viết lạ có thể sót, đọc lại tệp trước khi dùng.
 - Email viết kiểu `ten [at] mien [dot] com`.
 - Số tài khoản không kèm chữ STK hoặc ngắn hơn 10 số.
 - Số căn cước công dân, số hộ chiếu, biển số xe, mã số thuế, địa chỉ nhà.

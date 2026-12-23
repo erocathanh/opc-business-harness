@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""
+# Use raw docstring so backslash examples like \cmd do not trigger SyntaxWarning.
+r"""
 bash_parser.py — Bộ phân tích cú pháp Bash dùng chung cho các hook của opc-business-harness.
 Tuân thủ tiêu chuẩn POSIX / Bash cơ bản, hỗ trợ:
 - Tách pipeline, compound commands (;, &&, ||, |, newline) an toàn, tôn trọng nháy và escape.

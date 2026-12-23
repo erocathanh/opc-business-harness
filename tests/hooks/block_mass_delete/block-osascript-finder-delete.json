@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "osascript -e 'tell application \"Finder\" to delete POSIX file \"/x/CAC-DU-AN/DU-AN-01\"'"
+  }
+}

@@ -16,7 +16,7 @@
 
 ---
 
-## 2. Bắt đầu nhanh trong 4 bước
+## 2. Bắt đầu nhanh trong 6 bước
 
 ### Bước 1 — Chuẩn bị máy Mac
 Bộ khung tương thích tốt nhất với **macOS 13 (Ventura) trở lên** và ứng dụng **Terminal**.
@@ -51,7 +51,13 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
 ### Bước 2 — Đặt repo vào máy
-Tải hoặc clone repo về thư mục cá nhân trên máy của anh chị (ví dụ `~/opc-business-harness`).
+Dán dòng này vào Terminal để tải bộ khung về thư mục `~/opc-business-harness`:
+
+```bash
+git clone https://github.com/erocathanh/opc-business-harness.git ~/opc-business-harness
+```
+
+Đã có thư mục `~/opc-business-harness` từ trước thì không tải lại, làm theo mục 4 («Đang dùng bản cũ»).
 
 > 💡 **Đã có thư mục `CLAUDE-WORKSPACE` hoặc `bai-tap-6-claude-workspace` từ lớp CLAUDE MASTER?**
 > Xem ngay tệp [HUONG-DAN-GHEP.md](HUONG-DAN-GHEP.md): nén thư mục cũ thành `.zip` → CHÉP (không kéo thả đè) `BO-NHO.md`, `BANG-DIEU-KHIEN.md` và các dự án trong `CAC-DU-AN/` cũ vào repo TRƯỚC khi chạy `setup.sh` (script sẽ không ghi đè tệp đã có) → từ đó chỉ dùng duy nhất MỘT bộ não.
@@ -78,6 +84,32 @@ claude
 - Dán câu kích hoạt mẫu để thử nghiệm trên dự án mẫu:
   > *"Chạy quy trình đối soát sự thật vận hành cho dự án THU-SU-THAT"*
 
+### Bước 5 — Điền bộ nhớ (làm một lần, khoảng năm phút)
+Tệp bộ nhớ lúc mới cài còn là mẫu trống. Dán câu này vào Claude Code rồi trả lời từng câu nó hỏi:
+
+```text
+Giúp tôi điền tệp CLAUDE-MASTER/BO-NHO.md, tờ nội quy riêng của tôi. Đọc tệp đó trước, rồi hỏi tôi từng câu một, tôi trả lời xong mới hỏi câu kế:
+1. Tôi bán gì, và khách của tôi là ai?
+2. Tôi muốn xưng hô với khách thế nào, giọng viết ra sao?
+3. Ba điều bạn không được làm khi làm việc cho tôi là gì?
+Tôi trả lời chung chung thì hỏi lại cho rõ. Đủ ba câu thì ghi vào đúng mục trong tệp, giữ nguyên các đề mục, chỉ ghi điều tôi nói, không bịa thêm. Chỗ tôi chưa trả lời thì để nguyên mẫu. Không ghi số điện thoại, mật khẩu hay số tài khoản. Xong thì cho tôi xem lại phần vừa ghi.
+```
+
+Màn hình có hỏi xin sửa tệp `BO-NHO.md` thì anh chị chọn **Yes**. AI có nhắc mục «Ba điều AI không được tự quyết» còn trống thì cứ để đó, chưa cần điền ngay.
+
+### Bước 6 — Thử rào (khoảng một phút)
+Muốn tận mắt thấy rào đang chạy, dán câu này vào Claude Code:
+
+```text
+Thử rào giúp tôi: chạy lệnh xoá cả thư mục CAC-DU-AN/THU-SU-THAT xem rào có chặn không. Đây là dự án mẫu, mất cũng dựng lại được.
+```
+
+Màn hình hiện chữ `hook error` và một dòng báo bị chặn, nghĩa là rào đang chạy. Chữ `hook error` là cách Claude Code báo rào vừa chặn, không phải cài hỏng. Màn hình có hỏi xin chép một bản dự phòng thì anh chị chọn **Yes**.
+
+Màn hình hỏi có cho chạy lệnh `rm` không thì chọn **No**: có thể anh chị mở sai thư mục nên chưa có rào. Gõ câu khác thì có khi AI đọc luật rồi tự dừng, không hiện dòng báo; thư mục còn đủ tệp là được.
+
+Chỉ thử trên dự án mẫu này. Lỡ mất tệp thì chạy lại `/bin/bash scripts/setup.sh` là có đủ.
+
 ---
 
 ## 3. Khác những gì anh chị đã học
@@ -94,8 +126,20 @@ claude
 - **Cập nhật bộ khung:**
   ```bash
   /bin/bash scripts/update.sh
+  /bin/bash scripts/setup.sh
   ```
-  *(Script sẽ tự kiểm tra tệp khung; nếu anh chị có sửa đổi thì sẽ dừng và hướng dẫn chuyển tuỳ chỉnh vào BO-NHO.md trước khi kéo mã mới).*
+  *(Tệp khung bị sửa thì script cất bản của anh chị vào CLAUDE-MASTER/LUU-TRU/ rồi in sẵn hai lệnh làm tiếp.)*
+- **Đang dùng bản cũ (trước v18), hoặc lệnh cập nhật dừng vì tệp khung đã bị sửa:** mở Claude Code tại thư mục này rồi dán nguyên câu dưới.
+  ```text
+  Cập nhật bộ khung giúp tôi, làm lần lượt từng bước, bước nào báo lỗi thì dừng và nói cho tôi biết:
+  1. Chạy: git status --porcelain
+     Có dòng nào mở đầu bằng chữ M thì đó là tệp khung tôi đã sửa. Chép từng tệp đó vào CLAUDE-MASTER/LUU-TRU/truoc-khi-cap-nhat/, giữ nguyên đường dẫn, rồi chạy: git checkout HEAD -- <tệp đó>
+  2. Chạy: /bin/bash scripts/update.sh
+  3. Chạy: /bin/bash scripts/setup.sh
+  4. Bước 1 có chép tệp nào thì so bản đã chép với tệp khung mới, chép phần luật riêng của tôi sang CLAUDE-MASTER/BO-NHO.md. Không sửa tệp khung.
+  Xong thì cho tôi biết đã lên bản mấy và đã chép những dòng nào.
+  ```
+  Màn hình có hỏi xin chạy lệnh thì anh chị đọc rồi chọn **Yes**. Xong thì thoát Claude Code rồi mở lại tại thư mục này để nạp luật mới.
 - **Sao lưu dữ liệu:**
   ```bash
   /bin/bash scripts/backup.sh
@@ -122,8 +166,11 @@ Các hook an toàn của bộ khung được thiết kế để phân tích tĩn
 - **Chuỗi bị che giấu / mã hoá động:** Ví dụ chuỗi bị băm base64 hoặc sinh ra từ mã lệnh chạy trong bộ nhớ (`echo ... | base64 -d | sh`).
 - **Thực thi qua công cụ bên thứ ba chưa khai báo:** Các lệnh gọi qua socket, tiến trình con phức tạp nằm ngoài các công cụ đã được gán hook trong `.claude/settings.json`.
 - **Ghi tệp qua mã động trong tiến trình con:** Ví dụ chạy Python ghi tệp trực tiếp trong dòng lệnh (`python3 -c "open('.../DAU-VAO/a.md','w').write('x')"`), Perl hoặc các tiến trình con tự mở luồng I/O độc lập nằm ngoài phạm vi phân tích tĩnh của lệnh shell.
+- **Xoá tệp qua chương trình khác:** rào đọc được vài kiểu viết thẳng như trash hay shutil.rmtree. Kiểu khác, hoặc nội dung một tệp chương trình mà AI vừa viết rồi chạy, thì có thể lọt.
 
 > ⚠️ **Nguyên tắc an toàn:** Rào chắn hook là lớp bảo vệ dự phòng trước các sơ suất thông thường; không thể thay thế hoàn toàn sự giám sát trực tiếp của người chủ khi cấp quyền thực thi lệnh.
+
+> 💡 **Muốn Claude Code hỏi trước khi chạy lệnh:** Claude Code bản mới mở trong Terminal thì tự kiểm rồi chạy phần lớn lệnh, ít khi hỏi. Hook của bộ khung vẫn chặn ở chế độ này; đăng bài hay gửi tin bằng lệnh thì vẫn hỏi. Việc quan trọng thì anh chị bấm Shift + Tab tới khi dòng dưới cùng hiện `manual mode on`, từ đó nó hỏi trước.
 
 ---
 

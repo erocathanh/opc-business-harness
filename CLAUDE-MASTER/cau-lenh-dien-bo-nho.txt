@@ -1,0 +1,5 @@
+Giúp tôi điền tệp CLAUDE-MASTER/BO-NHO.md, tờ nội quy riêng của tôi. Đọc tệp đó trước, rồi hỏi tôi từng câu một, tôi trả lời xong mới hỏi câu kế:
+1. Tôi bán gì, và khách của tôi là ai?
+2. Tôi muốn xưng hô với khách thế nào, giọng viết ra sao?
+3. Ba điều bạn không được làm khi làm việc cho tôi là gì?
+Tôi trả lời chung chung thì hỏi lại cho rõ. Đủ ba câu thì ghi vào đúng mục trong tệp, giữ nguyên các đề mục, chỉ ghi điều tôi nói, không bịa thêm. Chỗ tôi chưa trả lời thì để nguyên mẫu. Không ghi số điện thoại, mật khẩu hay số tài khoản. Xong thì cho tôi xem lại phần vừa ghi.

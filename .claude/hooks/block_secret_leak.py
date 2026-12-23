@@ -103,6 +103,47 @@ def has_config_path(text: str) -> bool:
     return '.config/opc-business-harness' in lower or '.config/aiboss-office' in lower
 
 
+def is_sensitive_key_path(token: str) -> bool:
+    """Detect SSH private keys (~/.ssh/id_* except .pub), *.pem, *.p12, ~/.aws/credentials, ~/.netrc, ~/.config/gh/hosts.yml."""
+    if not token:
+        return False
+    clean = token.strip().strip("'\"`").replace('\\', '/').rstrip('/')
+    if not clean:
+        return False
+    low = clean.lower()
+    if low in ('.ssh', '~/.ssh') or low.endswith('/.ssh'):
+        return False
+    base = os.path.basename(low)
+    if not base:
+        return False
+    if (low.startswith('~/.ssh/') or '/.ssh/' in low or low.startswith('.ssh/')) and base.startswith('id_') and not base.endswith('.pub'):
+        return True
+    if base.endswith('.pem') or base.endswith('.p12'):
+        return True
+    if low == '.aws/credentials' or low.endswith('/.aws/credentials'):
+        return True
+    if base == '.netrc':
+        return True
+    if low == '.config/gh/hosts.yml' or low.endswith('/.config/gh/hosts.yml'):
+        return True
+    return False
+
+
+def extract_sensitive_key_paths(text: str) -> list[str]:
+    """Split text on standard token boundaries and return any outside-.env secret key file paths."""
+    if not text:
+        return []
+    hits = []
+    for tok in TOKEN_BOUNDARY_SPLIT_REGEX.split(text):
+        clean = tok.strip().strip("'\"`")
+        if clean and is_sensitive_key_path(clean):
+            hits.append(clean)
+    return hits
+
+
+SECRET_FILE_BLOCK_MSG = "Lệnh đọc tệp khoá/chứng chỉ nhạy cảm (~/.ssh/id_*, *.pem, *.p12, ~/.aws/credentials, ~/.netrc, ~/.config/gh/hosts.yml) bị chặn để bảo vệ bí mật vận hành."
+
+
 def extract_strings(obj):
     """Trích xuất tất cả chuỗi từ cấu trúc JSON đệ quy."""
     if isinstance(obj, str):
@@ -137,11 +178,14 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
             return "Lệnh đọc tệp chìa meta-page-token hoặc hash-salt bị chặn để bảo vệ bí mật vận hành."
         if is_env_filename(norm_fp) or extract_env_paths(norm_fp):
             return "Lệnh đọc tệp .env bị chặn. Hãy cấu hình biến môi trường qua môi trường hệ thống an toàn."
+        if is_sensitive_key_path(norm_fp):
+            return SECRET_FILE_BLOCK_MSG
         return ""
 
     # 2b. Nếu là công cụ Grep, kiểm tra path và glob nhắm vào tệp/thư mục nhạy cảm
     if tool_name == "Grep":
         path_val = tool_input.get("path", "")
+        norm_p = ""
         if path_val and isinstance(path_val, str):
             clean_p = path_val.strip().strip("'\"`")
             norm_p = clean_p.replace('\\', '/')
@@ -152,6 +196,8 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
                 return "Lệnh Grep trên tệp chìa meta-page-token hoặc hash-salt bị chặn để bảo vệ bí mật vận hành."
             if is_env_filename(norm_p) or extract_env_paths(norm_p):
                 return "Lệnh Grep trên tệp .env bị chặn. Hãy cấu hình biến môi trường qua môi trường hệ thống an toàn."
+            if is_sensitive_key_path(norm_p):
+                return SECRET_FILE_BLOCK_MSG
 
         glob_val = tool_input.get("glob", "")
         if glob_val and isinstance(glob_val, str):
@@ -164,6 +210,8 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
             stripped_wild = norm_g.rstrip('*?')
             if (is_env_filename(norm_g) or is_env_filename(stripped_wild) or extract_env_paths(norm_g) or re.search(r'(?:^|[/\*])\.env', norm_g, re.IGNORECASE)) and not is_exempt_env_path(norm_g):
                 return "Lệnh Grep với glob khớp .env* bị chặn để bảo vệ bí mật vận hành."
+            if is_sensitive_key_path(norm_g) or (norm_p and is_sensitive_key_path(norm_p.rstrip('/') + '/' + norm_g.lstrip('/'))):
+                return SECRET_FILE_BLOCK_MSG
         return ""
 
     # 3. Nếu là lệnh Bash, kiểm tra các lệnh đọc .env, .config hoặc tệp chìa meta
@@ -185,6 +233,8 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
                 return "Lệnh đọc tệp .env bị chặn. Hãy cấu hình biến môi trường qua môi trường hệ thống an toàn."
             if 'meta-page-token' in hd or 'hash-salt' in hd:
                 return "Lệnh đọc/in tệp chìa meta-page-token hoặc hash-salt bị chặn để bảo vệ bí mật vận hành."
+            if extract_sensitive_key_paths(hd):
+                return SECRET_FILE_BLOCK_MSG
 
         for sc in commands:
             exe = sc.executable
@@ -198,6 +248,8 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
                     return "Lệnh đọc tệp .env qua chuyển hướng đầu vào bị chặn."
                 if 'meta-page-token' in target or 'hash-salt' in target:
                     return "Lệnh đọc/in tệp chìa meta-page-token hoặc hash-salt bị chặn để bảo vệ bí mật vận hành."
+                if is_sensitive_key_path(target) or extract_sensitive_key_paths(target):
+                    return SECRET_FILE_BLOCK_MSG
 
             # B. Bỏ qua lệnh echo / printf thuần (không redirection) để cho phép in văn bản hướng dẫn
             if exe in ('echo', 'printf'):
@@ -228,6 +280,8 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
                         return "Lệnh truy cập thư mục cấu hình bí mật .config/ bị chặn để bảo vệ bí mật vận hành."
                     if is_env_filename(val) or extract_env_paths(val):
                         return "Lệnh đọc tệp .env bị chặn. Hãy cấu hình biến môi trường qua môi trường hệ thống an toàn."
+                    if is_sensitive_key_path(val) or extract_sensitive_key_paths(val):
+                        return SECRET_FILE_BLOCK_MSG
                     continue
                 elif w.startswith('-'):
                     continue
@@ -236,12 +290,16 @@ def check_secret_leak(tool_name: str, tool_input: dict, cwd: str) -> str:
                     return "Lệnh truy cập thư mục cấu hình bí mật .config/ bị chặn để bảo vệ bí mật vận hành."
                 if is_env_filename(w) or extract_env_paths(w):
                     return "Lệnh đọc tệp .env bị chặn. Hãy cấu hình biến môi trường qua môi trường hệ thống an toàn."
+                if is_sensitive_key_path(w) or extract_sensitive_key_paths(w):
+                    return SECRET_FILE_BLOCK_MSG
 
             # F. Kiểm tra executable chính nó (ví dụ: .env làm script thực thi)
             if is_env_filename(sc.raw_executable) or extract_env_paths(sc.raw_executable):
                 return "Lệnh đọc tệp .env bị chặn. Hãy cấu hình biến môi trường qua môi trường hệ thống an toàn."
             if has_config_path(sc.raw_executable):
                 return "Lệnh truy cập thư mục cấu hình bí mật .config/ bị chặn để bảo vệ bí mật vận hành."
+            if is_sensitive_key_path(sc.raw_executable) or extract_sensitive_key_paths(sc.raw_executable):
+                return SECRET_FILE_BLOCK_MSG
 
     return ""
 

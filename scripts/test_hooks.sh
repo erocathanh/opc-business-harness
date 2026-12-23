@@ -18,6 +18,7 @@ rm -rf "$SANDBOX"
 mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA"
 mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM"
 mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-VAO/tin-nhan-khach"
+mkdir -p "$SANDBOX/CAC-DU-AN/DU-AN-01/DANG-LAM"
 mkdir -p "$SANDBOX/CAC-DU-AN/DU-AN-MAU-SU-THAT/DANG-LAM"
 mkdir -p "$SANDBOX/CAC-DU-AN/DU-AN-MAU-SU-THAT-2/DANG-LAM"
 mkdir -p "$SANDBOX/tai-lieu/DAU-VAO"
@@ -30,6 +31,8 @@ echo "chot" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/da-chot_final.md"
 echo "chot" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-RA/su-that-van-hanh_final.md"
 echo "nhap" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/su-that-van-hanh_v01_20260930.md"
 echo "nhap" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/a.md"
+echo "ban nhap" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/bai_v03_20261223.md"
+echo "nhap cu" > "$SANDBOX/CAC-DU-AN/DU-AN-01/DANG-LAM/nhap-cu.md"
 echo "mau" > "$SANDBOX/CAC-DU-AN/DU-AN-MAU-SU-THAT/DANG-LAM/a.md"
 echo "raw" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DAU-VAO/a.md"
 echo "# Nhật ký dự án" > "$SANDBOX/CAC-DU-AN/THU-SU-THAT/nhat-ky.md"
@@ -53,9 +56,24 @@ printf "line 1\nline 2\n" > "$SANDBOX/projects/test-project/CHANNEL.md"
 echo "Chị Lan 0912 345 678 lan.nguyen@example.com" > "$SANDBOX/fixtures/customer-with-pii.txt"
 echo "Ghi chú vận hành sạch không có dữ liệu định danh" > "$SANDBOX/fixtures/customer-clean.txt"
 touch "$SANDBOX/.env.example"
-touch "$SANDBOX/README.md"
+touch "$SANDBOX/README.md" "$SANDBOX/CLAUDE.md"
+touch "$SANDBOX/.claude/settings.json"
+mkdir -p "$SANDBOX/CAC-DU-AN/DU-AN-01/DANG-LAM/hinh"
+cat << 'EOF' > "$SANDBOX/MANIFEST.md"
+# MANIFEST — sandbox
+md5(8)    cỡ(byte)  tệp
+00000001          0  .claude/settings.json
+11111111          0  .claude/skills/opc-wiki-source-of-truth/SKILL.md
+22222222          0  CLAUDE-MASTER/CLAUDE.md
+22222223          0  CLAUDE.md
+33333333          0  README.md
+44444444          0  scripts/setup.sh
+55555555          0  scripts/update.sh
+EOF
 mkdir -p "$SANDBOX/CAC-DU-AN/THU-SU-THAT/DANG-LAM/DAU-VAO"
 mkdir -p "$SANDBOX/scripts"
+touch "$SANDBOX/scripts/setup.sh" "$SANDBOX/scripts/update.sh"
+echo "# Skill mau" > "$SANDBOX/.claude/skills/opc-wiki-source-of-truth/SKILL.md"
 printf '#!/bin/bash\ncurl -X POST https://graph.facebook.com/v21.0/me/messages -d "message=hi"\n' > "$SANDBOX/scripts/test_hooks.sh"
 printf '#!/bin/bash\ncurl -X POST https://graph.facebook.com/v21.0/me/messages -d "message=hi"\n' > "$SANDBOX/fixtures/send-bulk.sh"
 printf '#!/bin/bash\necho "clean local script"\n' > "$SANDBOX/fixtures/clean-task.sh"
@@ -383,6 +401,162 @@ if [ "$missing_code" -eq 2 ] && [[ "$missing_err" == *"[opc-harness:guard_custom
     record_pass "guard_customer_pii / thiếu pii_patterns.py (chặn đúng mã 2 và in stderr)"
 else
     record_fail "guard_customer_pii / thiếu pii_patterns.py" "Mã $missing_code (cần 2), stderr: $missing_err"
+fi
+
+# 5b. Kiểm tra động B2: OPC_HARNESS_DEV=1 tắt bảo vệ tệp khung (nhưng vẫn bảo vệ DAU-RA), và thiếu MANIFEST.md thì bỏ qua luật tệp khung
+echo "--- Kiểm tra động: B2 (OPC_HARNESS_DEV=1 và thiếu MANIFEST.md) ---"
+b2_dev_out="$(echo '{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"CLAUDE-MASTER/CLAUDE.md","content":"# edit"}}' | ( cd "$SANDBOX" && OPC_HARNESS_DEV=1 "$PYTHON" "$REPO_ROOT/.claude/hooks/protect_final_outputs.py" ) 2>&1)"
+b2_dev_code=$?
+if [ "$b2_dev_code" -eq 0 ] && [ -z "$b2_dev_out" ]; then
+    record_pass "protect_final_outputs / OPC_HARNESS_DEV=1 cho phép sửa tệp khung (mã 0)"
+else
+    record_fail "protect_final_outputs / OPC_HARNESS_DEV=1" "Mã $b2_dev_code, out=$b2_dev_out"
+fi
+
+b2_dev_daura_code="$(echo '{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"CAC-DU-AN/THU-SU-THAT/DAU-RA/bao-cao.md","content":"overwrite"}}' | ( cd "$SANDBOX" && OPC_HARNESS_DEV=1 /bin/bash -c "\"$PYTHON\" \"$REPO_ROOT/.claude/hooks/protect_final_outputs.py\" || exit 2" >/dev/null 2>&1 ); echo $?)"
+if [ "$b2_dev_daura_code" -eq 2 ]; then
+    record_pass "protect_final_outputs / OPC_HARNESS_DEV=1 vẫn chặn ghi đè DAU-RA (mã 2)"
+else
+    record_fail "protect_final_outputs / OPC_HARNESS_DEV=1 DAU-RA" "Kỳ vọng mã 2, nhận $b2_dev_daura_code"
+fi
+
+NO_MAN_DIR="$(mktemp -d)"
+mkdir -p "$NO_MAN_DIR/CLAUDE-MASTER"
+touch "$NO_MAN_DIR/CLAUDE-MASTER/CLAUDE.md"
+b2_noman_code="$(echo '{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"README.md","content":"# edit"}}' | ( cd "$NO_MAN_DIR" && CLAUDE_PROJECT_DIR="$NO_MAN_DIR" "$PYTHON" "$REPO_ROOT/.claude/hooks/protect_final_outputs.py" >/dev/null 2>&1 ); echo $?)"
+rm -rf "$NO_MAN_DIR"
+if [ "$b2_noman_code" -eq 0 ]; then
+    record_pass "protect_final_outputs / thiếu MANIFEST.md bỏ qua luật tệp khung (mã 0)"
+else
+    record_fail "protect_final_outputs / thiếu MANIFEST.md" "Kỳ vọng mã 0, nhận $b2_noman_code"
+fi
+
+# 5c. Kiểm tra B3 pii_patterns (find_phones, mask_pii, bổ sung tên tệp/ngày/tiền/CSV) và --self-test bộ đọc tin
+echo "--- Kiểm tra đơn vị B3: pii_patterns và fetch_page_messages --self-test ---"
+if "$PYTHON" - "$REPO_ROOT/.claude/skills/opc-wiki-source-of-truth/references" << 'PYEOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import pii_patterns
+
+must_catch = [
+    "(091) 234 5678", "091/234/5678", "0912/345/678",
+    "0912. 345. 678", "0912,345,678", "0912_345_678", "0912–345–678",
+    "0912\n345678", "0912345678đ",
+    "gọi 912345678", "sđt: 912345678", "Zalo 912 345 678",
+    "+44 7911 123456", "+1 415 555 2671",
+    "không chín một hai ba bốn năm sáu bảy tám",
+]
+must_allow = [
+    "1.800 lượt xem", "40/1800 đơn", "5.970.000 đồng",
+    "912.345.678 đồng", "912,345,678 VND", "giá 912345678đ",
+    "0912\n1800 lượt", "22/12/2026", "2026-12-22 10:30", "mã đơn 2026122200123",
+    "912345678", "+20% so với tháng trước", "+84%",
+    "ba bốn hôm nữa", "một hai ba bốn năm bước", "1900 1234",
+    "bao-gia_v03_20261223.md", "bai_v05_20261223.md", "v07_20261224",
+    "v08_20261223", "v09_20261223",
+    "cp DANG-LAM/bai_v03_20261223.md DANG-LAM/bai_v05_20261224.md",
+    "bao-gia v03 20261223",
+    "ngày 03/09/2026 10 giờ", "07/11/2026 09:30", "05/08/2026, 15 đơn",
+    "doanh thu +12.345.678 đồng", "+1.250.000",
+    "tuan-1,0,35,120,45,12", "0\n35\n120\n45\n12",
+]
+for s in must_catch:
+    assert pii_patterns.find_phones(s), f"Missed {s!r}"
+    masked = pii_patterns.mask_pii(f"Bắt đầu {s} kết thúc")
+    assert masked.startswith("Bắt đầu ") and masked.endswith(" kết thúc") and "[SĐT-ĐÃ-ẨN]" in masked, f"Bad mask {masked!r}"
+    assert not pii_patterns.find_phones(masked), f"Still detectable after mask: {masked!r}"
+for s in must_allow:
+    assert not pii_patterns.find_phones(s), f"False positive {s!r}"
+    assert "[SĐT-ĐÃ-ẨN]" not in pii_patterns.mask_pii(s), f"False mask {s!r}"
+assert pii_patterns.mask_pii("gọi 912345678 nhé") == "gọi [SĐT-ĐÃ-ẨN] nhé"
+
+# Exhaustive partition sweep: every split of 0912345678 & 02838221234 into 2..4 digit groups
+# with old separators (' ', '.', '-'), including uniform and mixed separators, plus 2-group splits.
+def partitions_2_to_4(total_len):
+    res = []
+    def dfs(rem, cur):
+        if rem == 0:
+            res.append(tuple(cur))
+            return
+        for k in (2, 3, 4):
+            if k <= rem:
+                cur.append(k)
+                dfs(rem - k, cur)
+                cur.pop()
+    dfs(total_len, [])
+    return res
+
+def format_groups(s, parts, seps):
+    idx = 0
+    chunks = []
+    for p in parts:
+        chunks.append(s[idx:idx + p])
+        idx += p
+    out = [chunks[0]]
+    for sep, ch in zip(seps, chunks[1:]):
+        out.append(sep + ch)
+    return "".join(out)
+
+import itertools
+old_seps = [' ', '.', '-']
+sweep_count = 0
+for raw_phone, parts_list, extra_two_splits in (
+    ("0912345678", partitions_2_to_4(10), ((4, 6), (3, 7), (5, 5))),
+    ("02838221234", partitions_2_to_4(11), ((3, 8), (4, 7))),
+):
+    for parts in parts_list:
+        for seps in itertools.product(old_seps, repeat=len(parts) - 1):
+            cand = format_groups(raw_phone, parts, seps)
+            assert pii_patterns.find_phones(cand), f"Exhaustive miss: {cand!r}"
+            assert pii_patterns.mask_pii(cand) == "[SĐT-ĐÃ-ẨN]", f"Exhaustive bad mask: {cand!r}"
+            sweep_count += 1
+    for parts in extra_two_splits:
+        for sep in old_seps:
+            cand = format_groups(raw_phone, parts, (sep,))
+            assert pii_patterns.find_phones(cand), f"Two-split miss: {cand!r}"
+            sweep_count += 1
+
+# Additional checks: MST, non-date 0912.34.56.78, +84 splits, spoken filter, new symbols 4-2-2-2
+v18_2_catch = [
+    "0912 34 56 78", "09 12 34 56 78", "0912-345678", "0912.345678",
+    "+84 912 34 56 78", "024.38221234", "0912.34.56.78", "0912-34-56-78",
+    "0912·345·678", "0912•345•678", "0912*345*678", "0912~345~678",
+    "0912/34/56/78", "0912_34_56_78", "0912–34–56–78", "0912·34·56·78",
+    "MST 0312345678, điện thoại 0912345678",
+    "Zalo một hai ba bốn năm sáu bảy tám chín mười",
+]
+v18_2_allow = [
+    "don-20261203-073527-8778", "v03 76403577", "bao-gia v03 20261223", "033789 2300",
+    "MST 0312345678", "MST: 0700123456", "Mã số thuế: 0312345678",
+    "mã số doanh nghiệp 0312345678-001", "0301234567", "0312345678",
+    "một hai ba bốn năm sáu bảy tám chín mười",
+]
+for s in v18_2_catch:
+    assert pii_patterns.find_phones(s), f"miss: {s!r}"
+for s in v18_2_allow:
+    assert not pii_patterns.find_phones(s), f"false positive: {s!r}"
+assert pii_patterns.mask_pii("MST 0312345678, điện thoại 0912345678") == "MST 0312345678, điện thoại [SĐT-ĐÃ-ẨN]"
+assert sweep_count > 100
+PYEOF
+then
+    record_pass "B3 pii_patterns (find_phones + mask_pii + sinh đủ cách chia 2..4 số, MST, 18.2)"
+else
+    record_fail "B3 pii_patterns" "Sai ở kiểm tra find_phones/mask_pii"
+fi
+
+# Kiểm tra động disableAllHooks dù bật OPC_HARNESS_DEV=1
+b2_disable_err="$(echo '{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":".claude/settings.local.json","content":"{\"disableAllHooks\":true}"}}' | ( cd "$SANDBOX" && OPC_HARNESS_DEV=1 "$PYTHON" "$REPO_ROOT/.claude/hooks/protect_final_outputs.py" 2>&1 ))"
+b2_disable_code=$?
+if [ "$b2_disable_code" -eq 2 ] && [[ "$b2_disable_err" == *"Rào an toàn không tắt được từ phía AI. Cần tắt thì anh chị tự mở tệp ra sửa."* ]]; then
+    record_pass "protect_final_outputs / chặn disableAllHooks kể cả với OPC_HARNESS_DEV=1 (mã 2)"
+else
+    record_fail "protect_final_outputs / disableAllHooks DEV" "Mã $b2_disable_code, err=$b2_disable_err"
+fi
+
+if "$PYTHON" "$REPO_ROOT/tools/inbox-reader/fetch_page_messages.py" --self-test >/dev/null 2>&1; then
+    record_pass "fetch_page_messages.py --self-test (đạt đủ mọi ca tự kiểm)"
+else
+    record_fail "fetch_page_messages.py --self-test" "Tự kiểm bộ đọc tin bị lỗi"
 fi
 
 # 6. Phép kiểm cấu trúc .claude/settings.json chi tiết từng cặp matcher ↔ script

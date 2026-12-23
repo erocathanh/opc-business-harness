@@ -4,6 +4,25 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 
 ---
 
+## [v18.5] — 2026-12-23
+
+**Anh chị được gì:**
+- **Cập nhật không còn bị kẹt.** Ba dòng «Ba điều AI không được tự quyết» giờ nằm trong `CLAUDE-MASTER/BO-NHO.md`, tệp của riêng anh chị. Điền vào đó thì lần cập nhật sau vẫn chạy.
+- **Lỡ sửa tệp khung cũng không mất.** Lệnh cập nhật cất bản anh chị đã sửa vào `CLAUDE-MASTER/LUU-TRU/`, rồi in sẵn lệnh làm tiếp.
+- **Có câu nhờ AI điền bộ nhớ** (`README.md`, Bước 5). AI hỏi ba câu, anh chị trả lời, khoảng năm phút là xong.
+- **Có câu thử rào** (`README.md`, Bước 6), để anh chị tận mắt thấy rào chặn trên dự án mẫu.
+- **Rào xoá bắt được nhiều cách xoá hơn:** bỏ cả thư mục vào Thùng rác, xoá bằng Python, Node, Ruby, Perl viết thẳng trong lệnh, nhờ Finder xoá, đồng bộ kiểu xoá phần thừa.
+- **AI không sửa được tệp khung và không tự tắt được rào.** Luật riêng của anh chị thì AI ghi vào `BO-NHO.md`.
+- **Che được nhiều kiểu viết số điện thoại hơn:** có dấu ngoặc, gạch chéo, gạch dài, xuống dòng giữa số, thiếu số 0 đầu, viết bằng chữ, số nước ngoài. Số tiền, ngày tháng và mã số thuế không còn bị nhận nhầm là số điện thoại.
+- **Giữ thêm các tệp khoá nằm ngoài `.env`:** khoá SSH, tệp `*.pem`, `~/.aws/credentials`, `~/.netrc`.
+
+**Anh chị phải làm gì:**
+- Dán câu ở `README.md` mục 4 («Đang dùng bản cũ») vào Claude Code, chờ khoảng hai phút. AI cập nhật, chạy lại lệnh cài đặt, và chép luật riêng của anh chị sang `BO-NHO.md` nếu có.
+- Xong thì thoát Claude Code rồi mở lại ở đúng thư mục này.
+- Số điện thoại viết kiểu lạ vẫn có thể sót. Anh chị đọc lại tệp trước khi dùng.
+
+---
+
 ## [v17.6] — 2026-12-22
 
 `scripts/check_manifest.sh` hết báo nhầm «có trong kho nhưng không có trong MANIFEST». Trước đây phần tra tên tệp có lúc sai dù bộ khung vẫn đủ tệp, làm `scripts/update.sh` dừng với dấu ❌.

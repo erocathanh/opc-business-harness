@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Khách gửi: 0912 34 56 78, 09 12 34 56 78, 0912-345678, 0912.345678, +84 912 34 56 78, 024.38221234."
+  }
+}

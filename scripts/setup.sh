@@ -65,6 +65,8 @@ if [ -d "$MAU_DIR" ]; then
         base="$(basename "$item")"
         [ "$base" = ".gitkeep" ] && continue
         [ "$base" = "DAU-VAO" ] && continue
+        [ "$base" = "DU-AN.md" ] && continue
+        [ "$base" = "nhat-ky.md" ] && continue
         if [ ! -e "$THU_DIR/$base" ]; then
             cp -R "$item" "$THU_DIR/$base"
         fi
@@ -74,6 +76,8 @@ fi
 if [ ! -f "$THU_DIR/DU-AN.md" ]; then
     cat << 'EOF' > "$THU_DIR/DU-AN.md"
 # Dự án: THU-SU-THAT — Thử nghiệm bộ khung sự thật vận hành
+
+> Dự án này để chạy thử, sửa hay xoá thoải mái. Bản mẫu gốc nằm ở CAC-DU-AN/DU-AN-MAU-SU-THAT, đừng sửa bản đó.
 
 ## Mục tiêu
 Dự án đầu tiên để thử nghiệm đối soát sự thật vận hành, đọc tin nhắn khách hàng và che PII an toàn.
@@ -142,3 +146,9 @@ echo "✅ Cài đặt hoàn tất!"
 echo "Bước tiếp theo:"
 echo "1. Chạy kiểm tra môi trường: /bin/bash scripts/check_machine.sh"
 echo "2. Mở Claude Code tại thư mục này: claude"
+if [ -f "$ROOT/CLAUDE-MASTER/BO-NHO.md" ] && grep -qF '[Lĩnh vực hoạt động của tôi]' "$ROOT/CLAUDE-MASTER/BO-NHO.md"; then
+    echo "3. Điền bộ nhớ, làm một lần, khoảng năm phút. Trong Claude Code, dán câu này rồi trả lời từng câu:"
+    if [ -f "$ROOT/CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt" ]; then
+        awk '{ print "   " $0 }' "$ROOT/CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt"
+    fi
+fi

@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "CAC-DU-AN/THU-SU-THAT/DANG-LAM/ghi-chep.md",
+    "content": "Tệp: bao-gia_v03_20261223.md, bai_v05_20261223.md, v07_20261224, v08_20261223, v09_20261223, bao-gia v03 20261223.\nNgày: ngày 03/09/2026 10 giờ, 07/11/2026 09:30, 05/08/2026, 15 đơn.\nTiền: doanh thu +12.345.678 đồng, +1.250.000.\nBảng CSV:\ntuan-1,0,35,120,45,12\n0\n35\n120\n45\n12"
+  }
+}

@@ -126,6 +126,9 @@ else
     echo "⚠️ CLAUDE-MASTER/ chưa đủ 3 tệp thật (chạy /bin/bash scripts/setup.sh để khởi tạo từ khuôn)"
     HAS_OPTIONAL_WARNING=1
 fi
+if [ -f "$ROOT/CLAUDE-MASTER/BO-NHO.md" ] && grep -qF '[Lĩnh vực hoạt động của tôi]' "$ROOT/CLAUDE-MASTER/BO-NHO.md"; then
+    echo "ℹ️  Tệp bộ nhớ CLAUDE-MASTER/BO-NHO.md còn là mẫu trống. Câu nhờ AI điền: CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt"
+fi
 
 # 9. Tuỳ chọn: Vị trí thư mục tránh vùng TCC / iCloud
 case "$ROOT" in

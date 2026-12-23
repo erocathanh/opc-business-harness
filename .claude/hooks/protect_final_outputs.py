@@ -27,6 +27,163 @@ except ImportError:
     import office_root as find_root
 
 HOOK_NAME = "protect_final_outputs"
+DISABLE_HOOKS_MSG = "Rào an toàn không tắt được từ phía AI. Cần tắt thì anh chị tự mở tệp ra sửa."
+
+
+def _strip_dot_slash(rel_path: str) -> str:
+    """Strip leading ./ without using str.lstrip('./') which would corrupt .claude paths."""
+    norm = rel_path.replace('\\', '/')
+    while norm.startswith('./'):
+        norm = norm[2:]
+    return norm.rstrip('/')
+
+
+def load_framework_files(project_dir: str):
+    """Read framework paths + parent directories from MANIFEST.md (case-insensitive map for macOS FS)."""
+    manifest_path = os.path.join(project_dir, "MANIFEST.md")
+    if not os.path.isfile(manifest_path):
+        return {}, {}
+    files = {}
+    try:
+        with open(manifest_path, "r", encoding="utf-8", errors="replace") as f:
+            for raw_line in f:
+                line = raw_line.rstrip("\r\n")
+                m = re.match(r'^[0-9a-f]{8} +[0-9]* *(.*)$', line)
+                if m:
+                    rel_item = _strip_dot_slash(m.group(1))
+                    if rel_item:
+                        files[rel_item.lower()] = rel_item
+    except OSError:
+        return {}, {}
+    if files:
+        files["manifest.md"] = "MANIFEST.md"
+    dirs = {}
+    for canonical in files.values():
+        parts = canonical.split('/')
+        for i in range(1, len(parts)):
+            d = '/'.join(parts[:i])
+            if d:
+                dirs[d.lower()] = d
+    return files, dirs
+
+
+def match_framework_file(candidates, framework_files):
+    """Return matching canonical MANIFEST path if any candidate refers to a framework file (case-insensitive)."""
+    if not framework_files:
+        return ""
+    for cand in candidates:
+        norm = _strip_dot_slash(cand).lower()
+        if norm in framework_files:
+            return framework_files[norm]
+    return ""
+
+
+def match_framework_dir(candidates, framework_dirs):
+    """Return canonical directory name if candidate refers to a folder containing framework files."""
+    if not framework_dirs:
+        return ""
+    for cand in candidates:
+        norm = _strip_dot_slash(cand).lower()
+        if norm in framework_dirs:
+            return framework_dirs[norm]
+    return ""
+
+
+def _is_settings_target(candidates) -> bool:
+    """Return True if any path points to .claude/settings.json or .claude/settings.local.json."""
+    for cand in candidates:
+        norm = _strip_dot_slash(cand).lower()
+        if norm in (".claude/settings.json", ".claude/settings.local.json"):
+            return True
+    return False
+
+
+def _extract_extra_targets_b2(sc):
+    """Extract write/delete targets for trash, curl -o/--output/-O, and patch commands."""
+    extra = []
+    exe = sc.executable
+    words = sc.words
+    if exe == 'trash':
+        after_dd = False
+        for w in words[1:]:
+            if not after_dd:
+                if w == '--':
+                    after_dd = True
+                    continue
+                if w.startswith('-'):
+                    continue
+            cw = w.strip("'\"")
+            if cw:
+                extra.append((cw, "trash target"))
+    elif exe == 'curl':
+        i = 1
+        while i < len(words):
+            w = words[i]
+            if w in ('-o', '--output') and i + 1 < len(words):
+                cw = words[i + 1].strip("'\"")
+                if cw:
+                    extra.append((cw, "curl output"))
+                i += 2
+                continue
+            if w.startswith('-o') and len(w) > 2:
+                extra.append((w[2:].strip("'\""), "curl output"))
+                i += 1
+                continue
+            if w.startswith('--output='):
+                extra.append((w.split('=', 1)[1].strip("'\""), "curl output"))
+                i += 1
+                continue
+            i += 1
+    elif exe == 'patch':
+        patch_dir = ""
+        value_flags = {'-d', '--directory', '-p', '--strip', '-i', '--input', '-r', '--reject-file',
+                       '-B', '--prefix', '-V', '--version-control', '-z', '--suffix', '-F', '--fuzz',
+                       '-g', '--get', '-D', '--ifdef', '-Y', '--basename-prefix'}
+        out_file = ""
+        positional = []
+        i = 1
+        after_dd = False
+        while i < len(words):
+            w = words[i]
+            if not after_dd:
+                if w == '--':
+                    after_dd = True
+                    i += 1
+                    continue
+                if w in ('-o', '--output') and i + 1 < len(words):
+                    out_file = words[i + 1].strip("'\"")
+                    i += 2
+                    continue
+                if w.startswith('--output='):
+                    out_file = w.split('=', 1)[1].strip("'\"")
+                    i += 1
+                    continue
+                if w in ('-d', '--directory') and i + 1 < len(words):
+                    patch_dir = words[i + 1].strip("'\"")
+                    i += 2
+                    continue
+                if w in value_flags and i + 1 < len(words):
+                    i += 2
+                    continue
+                if w.startswith('-'):
+                    i += 1
+                    continue
+            cw = w.strip("'\"")
+            if cw:
+                positional.append(cw)
+            i += 1
+        if out_file:
+            t_out = os.path.join(patch_dir, out_file) if patch_dir and not os.path.isabs(out_file) else out_file
+            extra.append((t_out, "patch output"))
+        elif positional:
+            orig = positional[0]
+            t_orig = os.path.join(patch_dir, orig) if patch_dir and not os.path.isabs(orig) else orig
+            extra.append((t_orig, "patch target"))
+    return extra
+
+
+def _framework_msg(rel_path: str) -> str:
+    return f"{rel_path} là tệp khung, sửa vào thì lần cập nhật sau sẽ dừng. Luật riêng của anh chị ghi ở CLAUDE-MASTER/BO-NHO.md."
 
 def get_sample_labels(rel_path: str):
     parts = [p for p in rel_path.replace('\\', '/').split('/') if p and p != '.']
@@ -74,6 +231,12 @@ def project_has_outputs_or_final(proj_abs: str) -> bool:
 
 
 def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: str) -> str:
+    # Framework file protection turns off only when the hook process itself has OPC_HARNESS_DEV=1.
+    if os.environ.get("OPC_HARNESS_DEV") == "1":
+        framework_files, framework_dirs = {}, {}
+    else:
+        framework_files, framework_dirs = load_framework_files(project_dir)
+
     # 1. Kiểm tra công cụ sửa tệp (Write, Edit, MultiEdit, NotebookEdit)
     if tool_name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         file_path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
@@ -81,6 +244,20 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
             return ""
 
         rel = bash_parser.canonical_path(file_path, cwd, project_dir)
+        logical_rel = bash_parser.logical_rel_path(file_path, cwd, project_dir)
+
+        # AI cannot disable safety hooks regardless of OPC_HARNESS_DEV or MANIFEST state.
+        if _is_settings_target((logical_rel, rel)):
+            written_fragments = [
+                tool_input.get("content", ""),
+                tool_input.get("new_string", ""),
+                tool_input.get("new_source", ""),
+            ]
+            for ed in tool_input.get("edits", []) or []:
+                if isinstance(ed, dict):
+                    written_fragments.append(ed.get("new_string", ""))
+            if any("disableAllHooks" in str(frag) for frag in written_fragments if frag):
+                return DISABLE_HOOKS_MSG
 
         # Rào 1: Bảo vệ toàn bộ dự án mẫu DU-AN-MAU-SU-THAT / _sample-ground-truth (read-only)
         if bash_parser.is_in_du_an_mau(rel):
@@ -164,6 +341,11 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
                             return f"Sửa tệp {journal_label} chỉ được phép nối vào cuối tệp hiện có, không được chèn vào giữa (append-only)."
                         cur_content = cur_content[:-len(old_string)] + new_string
 
+        # Rào 4: Bảo vệ tệp khung liệt kê trong MANIFEST.md (+ chính MANIFEST.md)
+        fw_match = match_framework_file((logical_rel, rel), framework_files)
+        if fw_match:
+            return _framework_msg(fw_match)
+
     # 2. Kiểm tra lệnh Bash
     elif tool_name == "Bash":
         cmd = tool_input.get("command", "")
@@ -202,13 +384,24 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
                                 _, sample_short = get_sample_labels(cand)
                                 return f"Hành vi xoá hoặc di chuyển thư mục mẫu {sample_short} bị chặn."
 
-            # B. Kiểm tra tất cả write targets
-            targets = bash_parser.extract_write_targets(sc, sc_symlinks)
+            # B. Kiểm tra tất cả write targets (cộng trash, curl -o, patch)
+            targets = list(bash_parser.extract_write_targets(sc, sc_symlinks)) + _extract_extra_targets_b2(sc)
             is_move_cmd = (exe == 'mv' or (exe == 'git' and 'mv' in words))
+            mv_sources = []
+            mv_dest = ""
+            if exe == 'mv':
+                mv_args = [w.strip("'\"") for w in words[1:] if not w.startswith('-') and w.strip("'\"")]
+                if len(mv_args) >= 2:
+                    mv_sources = mv_args[:-1]
+                    mv_dest = mv_args[-1]
 
             for target_path, reason in targets:
                 rel = bash_parser.canonical_path(target_path, sc.cwd, project_dir, sc_symlinks)
                 logical_rel = bash_parser.logical_rel_path(target_path, sc.cwd, project_dir)
+
+                # Guard against disabling hooks in .claude/settings(.local).json via Bash
+                if _is_settings_target((logical_rel, rel)) and "disableAllHooks" in cmd:
+                    return DISABLE_HOOKS_MSG
 
                 for cand in (logical_rel, rel):
                     # Rào 0 (mục 12): Dời cả thư mục gốc dự án hoặc thư mục dự án có ngăn kết quả / bản chốt
@@ -287,6 +480,30 @@ def check_protection(tool_name: str, tool_input: dict, cwd: str, project_dir: st
                         if not is_append_only:
                             journal_label = get_journal_label(target_path, cand)
                             return f"Tệp nhật ký ({journal_label}) chỉ được phép nối thêm vào cuối (>>, exec N>>, tee -a hoặc sponge -a), không được xoá, dời hay ghi đè qua Bash."
+
+                # Rào 4: Bảo vệ tệp khung theo MANIFEST.md (+ chính MANIFEST.md, không phân biệt hoa thường) và thư mục chứa tệp khung
+                fw_candidates = [logical_rel, rel]
+                if reason == "mv source or destination" and mv_sources:
+                    abs_mv = os.path.normpath(os.path.join(sc.cwd, os.path.expanduser(target_path)))
+                    if target_path.endswith('/') or os.path.isdir(abs_mv):
+                        for src in mv_sources:
+                            joined = os.path.join(target_path, os.path.basename(src.rstrip('/')))
+                            fw_candidates.append(bash_parser.logical_rel_path(joined, sc.cwd, project_dir))
+                            fw_candidates.append(bash_parser.canonical_path(joined, sc.cwd, project_dir, sc_symlinks))
+                fw_match = match_framework_file(fw_candidates, framework_files)
+                if fw_match:
+                    return _framework_msg(fw_match)
+
+                # Block deleting or moving an ancestor directory containing framework files (e.g., mv .claude, trash scripts).
+                is_dir_move_or_del = (
+                    reason in ("trash target", "rm target", "rmdir target", "unlink target", "git rm target")
+                    or (reason == "mv source or destination" and (not mv_sources or target_path in mv_sources))
+                    or reason.startswith("git mv")
+                )
+                if is_dir_move_or_del:
+                    dir_match = match_framework_dir((logical_rel, rel), framework_dirs)
+                    if dir_match:
+                        return _framework_msg(dir_match)
 
     return ""
 

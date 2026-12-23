@@ -116,16 +116,15 @@ Ghi một dòng đúng khuôn ở mục Nhật ký vào `nhat-ky.md` của dự 
 ### Ràng buộc về chỉnh sửa tệp:
 Khi vắng chủ, Claude Code tuyệt đối không tự ý sửa đổi CLAUDE-MASTER/BANG-DIEU-KHIEN.md, DU-AN.md, CLAUDE-MASTER/BO-NHO.md. Mọi thông báo báo lại cho chủ phải ghi vào nhat-ky.md. Các lệnh "Chốt bản này" hoặc "Lưu trữ dự án này" chỉ có hiệu lực khi chủ trực tiếp ra lệnh trong phiên.
 
-### Ba điều máy không được tự quyết:
-🔴 **ĐIỀN BA DÒNG NÀY TRƯỚC TIÊN, TRƯỚC MỌI THỨ KHÁC.** Còn ô trong ngoặc vuông thì mọi lượt vắng chủ dừng ngay tại đây — ghi "chờ duyệt: chưa điền ba điều" vào `nhat-ky.md` rồi thôi.
-- AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]
-- AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]
-- AI chuẩn bị: [phần AI được làm sẵn] / dừng trước: [hành động AI không tự làm]
+### Ba điều AI không được tự quyết:
+Ba dòng này nằm ở `CLAUDE-MASTER/BO-NHO.md`, mục «Ba điều AI không được tự quyết». Không điền vào tệp này: đây là tệp khung, sửa vào thì lệnh cập nhật sẽ dừng.
+- Chưa có mục đó, hoặc còn ô trong ngoặc vuông: lượt vắng chủ dừng ngay, ghi "chờ duyệt: chưa điền ba điều" vào `nhat-ky.md` rồi thôi.
+- `BO-NHO.md` tạo từ bản cũ nên chưa có mục đó: khi chủ có mặt và nhờ điền, Claude chép nguyên mục từ `CLAUDE-MASTER/BO-NHO.template.md` sang cuối `BO-NHO.md`, không đụng mục khác, rồi hỏi chủ từng dòng.
 
 ### Rào hành động ba trạng thái:
 - **ĐƯỢC LÀM:** Tạo tệp mới trong DANG-LAM/, thêm dòng ghi chép mới vào nhat-ky.md.
 - **PHẢI HỎI (chỉ thực hiện khi có người chủ đồng ý trực tiếp):** Sửa DU-AN.md hoặc CLAUDE-MASTER/BANG-DIEU-KHIEN.md; chốt bản cuối ("Chốt bản này"); lưu trữ dự án ("Lưu trữ dự án này"); máy bị chặn; chủ tự chép tệp vào DAU-VAO bằng Finder, hoặc tự chạy bộ đọc hộp thư trong Terminal (Claude chỉ được chạy `--self-test`). Riêng THAM-KHAO/ và BAN-MAU/ thì tôi tự sửa tay.
-- **BỎ KHỎI LƯỢT (không làm trong lượt vắng chủ; ghi "chờ duyệt" vào nhat-ky.md):** Xoá, ghi đè, gửi ra ngoài, đăng, cài đặt, thay đổi dữ liệu thật, và bước quyết của ba điều máy không được tự quyết.
+- **BỎ KHỎI LƯỢT (không làm trong lượt vắng chủ; ghi "chờ duyệt" vào nhat-ky.md):** Xoá, ghi đè, gửi ra ngoài, đăng, cài đặt, thay đổi dữ liệu thật, và bước quyết của ba điều AI không được tự quyết.
 
 ### Nhật ký:
 Mỗi bước xong, ghi một dòng vào tệp nhat-ky.md:
@@ -139,8 +138,8 @@ Mỗi bước xong, ghi một dòng vào tệp nhat-ky.md:
 | 1. AI phải đọc tệp nào và chỉ nhìn trong thư mục nào? | Thư mục `DAU-VAO/` và `THAM-KHAO/` của dự án được giao, cộng các tệp ngoại lệ ở mục Rào phạm vi. |
 | 2. Kết quả phải được ghi vào thư mục nào? | Thư mục `DANG-LAM/` và tệp `nhat-ky.md` của dự án. |
 | 3. Đầu ra phải đối chiếu với tiêu chuẩn nào? | Mục **Tiêu chuẩn** trong `SKILL.md` và mục **Đầu ra cần có** trong `DU-AN.md`. |
-| 4. Bước nào phải dừng lại hỏi người chủ? | Mục **Ba điều máy không được tự quyết** và điểm chặn an toàn trong tệp `CLAUDE.md`. |
-| 5. Phiên hiện tại đã có đúng quyền cần dùng chưa? | Mở `.claude/settings.json` ra ĐẾM, đừng tin dòng này. settings.json có 9 mục chặn (3 mục đã học ở Bài tập 5 + `Edit(CAC-DU-AN/**/DAU-VAO/**)` + `Read(./.env)` + `Read(./.env.*)` + `Read(~/.config/opc-business-harness/**)` + 2 mục cấm máy chạy `save_token.py`), 2 mục hỏi trước (chạy bộ đọc hộp thư) và 8 hook. Luật `Edit` chặn cả việc TẠO tệp mới ở chỗ bị chặn. Hook chặn sửa hay ghi đè tệp đã có trong DAU-RA; tạo tệp chốt MỚI trong DAU-RA vẫn được. Ngoại lệ DUY NHẤT ở DAU-VAO: bộ đọc hộp thư chỉ TẠO tệp mới `hop-thu_<YYYYmmdd-HHMMSS>.jsonl` trong `DAU-VAO/tin-nhan-khach/`; không sửa, không xoá tệp có sẵn. Các quyền còn lại tôi tự kiểm trước khi rời bàn. |
+| 4. Bước nào phải dừng lại hỏi người chủ? | Mục **Ba điều AI không được tự quyết** và điểm chặn an toàn trong tệp `BO-NHO.md`. |
+| 5. Phiên hiện tại đã có đúng quyền cần dùng chưa? | Mở `.claude/settings.json` ra ĐẾM, đừng tin dòng này. settings.json có 9 mục chặn (`Edit` ở THAM-KHAO/, `Edit` ở BAN-MAU/, `Bash(rm:*)` + `Edit(CAC-DU-AN/**/DAU-VAO/**)` + `Read(./.env)` + `Read(./.env.*)` + `Read(~/.config/opc-business-harness/**)` + 2 mục cấm máy chạy `save_token.py`), 2 mục hỏi trước (chạy bộ đọc hộp thư) và 8 hook. Luật `Edit` chặn cả việc TẠO tệp mới ở chỗ bị chặn. Hook chặn sửa hay ghi đè tệp đã có trong DAU-RA; tạo tệp chốt MỚI trong DAU-RA vẫn được. Ngoại lệ DUY NHẤT ở DAU-VAO: bộ đọc hộp thư chỉ TẠO tệp mới `hop-thu_<YYYYmmdd-HHMMSS>.jsonl` trong `DAU-VAO/tin-nhan-khach/`; không sửa, không xoá tệp có sẵn. Các quyền còn lại tôi tự kiểm trước khi rời bàn. |
 
 ---
 

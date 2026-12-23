@@ -9,18 +9,133 @@ cd "$ROOT"
 
 echo "=== CẬP NHẬT KHUNG VẬN HÀNH (opc-business-harness) ==="
 
-# 1. Kiểm tra các tệp khung bị sửa đổi cục bộ
-# Tệp khung = mọi tệp được git theo dõi trừ MANIFEST.md
-MODIFIED_FRAMEWORK_FILES=$(git status --porcelain | grep -v '^??' | grep -v 'MANIFEST.md' || true)
+PYTHON="/usr/bin/python3"
+if [ ! -x "$PYTHON" ]; then
+    PYTHON="python3"
+fi
 
-if [ -n "$MODIFIED_FRAMEWORK_FILES" ]; then
-    echo "❌ PHÁT HIỆN TỆP KHUNG ĐÃ BỊ SỬA ĐỔI CỤC BỘ:"
-    echo "$MODIFIED_FRAMEWORK_FILES"
-    echo
-    echo "Để bảo vệ các tuỳ chỉnh của anh chị khỏi bị ghi đè:"
-    echo "1. Chép các nội dung anh chị đã sửa sang tệp: CLAUDE-MASTER/BO-NHO.md"
-    echo "2. Hoàn nguyên tệp khung về trạng thái ban đầu"
-    echo "3. Sau đó chạy lại /bin/bash scripts/update.sh"
+# 1. Check for locally modified framework files
+# Framework files = all git-tracked files except MANIFEST.md
+if ! "$PYTHON" - << 'PYEOF'
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+
+proc = subprocess.run(
+    ["git", "-c", "core.quotepath=false", "status", "--porcelain", "-z"],
+    capture_output=True,
+)
+if proc.returncode != 0:
+    err_msg = proc.stderr.decode("utf-8", errors="replace").strip()
+    print(f"❌ Không kiểm tra được trạng thái git: {err_msg}")
+    sys.exit(1)
+
+raw = proc.stdout
+if not raw:
+    sys.exit(0)
+
+tokens = raw.split(b"\x00")
+modified = []
+deleted = []
+other = []
+
+i = 0
+while i < len(tokens):
+    tok = tokens[i]
+    if not tok:
+        i += 1
+        continue
+    if len(tok) < 4 or tok[2:3] != b" ":
+        other.append(tok.decode("utf-8", errors="replace"))
+        i += 1
+        continue
+
+    xy = tok[:2].decode("ascii", errors="replace")
+    x = xy[0]
+    rel_path = tok[3:].decode("utf-8", errors="replace")
+
+    if x in ("R", "C"):
+        # Rename and copy entries emit two NUL-delimited paths: new\0orig\0
+        orig_path = tokens[i + 1].decode("utf-8", errors="replace") if i + 1 < len(tokens) else ""
+        i += 2
+        other.append(f"{xy} {orig_path} -> {rel_path}")
+        continue
+
+    i += 1
+    if xy in ("??", "!!"):
+        continue
+    if rel_path == "MANIFEST.md":
+        continue
+
+    if xy in (" M", "M ", "MM"):
+        modified.append(rel_path)
+    elif xy in (" D", "D "):
+        deleted.append(rel_path)
+    else:
+        other.append(f"{xy} {rel_path}")
+
+if not (modified or deleted or other):
+    sys.exit(0)
+
+if other:
+    print("❌ PHÁT HIỆN TỆP KHUNG CÓ THAY ĐỔI CHƯA RÕ:")
+    for rel_path in modified:
+        print(f"   M  {rel_path}")
+    for rel_path in deleted:
+        print(f"   D  {rel_path}")
+    for item in other:
+        print(f"   {item}")
+    print("Anh chị chụp màn hình này gửi vào nhóm lớp để được giúp.")
+    sys.exit(1)
+
+def sh_single_quote(path):
+    return "'" + path.replace("'", "'\\''") + "'"
+
+all_changed = modified + deleted
+backup_dir_rel = None
+
+if modified:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_dir_rel = f"CLAUDE-MASTER/LUU-TRU/ban-sua-tep-khung-{stamp}"
+    for rel_path in modified:
+        dst = os.path.join(backup_dir_rel, rel_path)
+        try:
+            parent = os.path.dirname(dst)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            if os.path.islink(rel_path):
+                link_target = os.readlink(rel_path)
+                os.symlink(link_target, dst)
+            else:
+                shutil.copy2(rel_path, dst)
+        except OSError as exc:
+            print(f"❌ Không thể cất bản sửa {rel_path} vào {backup_dir_rel}/: {exc}")
+            sys.exit(1)
+
+print("❌ TỆP KHUNG ĐÃ BỊ SỬA, chưa cập nhật gì:")
+for rel_path in all_changed:
+    print(f"   {rel_path}")
+if backup_dir_rel:
+    print(f"✅ Đã cất bản anh chị sửa vào: {backup_dir_rel}/")
+
+print()
+print("Làm tiếp hai lệnh, xong lệnh trước mới chạy lệnh sau:")
+print("1. Trả tệp khung về bản gốc:")
+for rel_path in all_changed:
+    print(f"   git checkout HEAD -- {sh_single_quote(rel_path)}")
+print("2. Cập nhật:")
+print("   /bin/bash scripts/update.sh")
+
+if backup_dir_rel:
+    print()
+    print("Cập nhật xong, mở Claude Code và dán câu này để giữ luật riêng của anh chị:")
+    print(f"   Đọc các tệp trong {backup_dir_rel}/, so với tệp khung hiện tại, chép phần luật riêng của tôi sang CLAUDE-MASTER/BO-NHO.md. Không sửa tệp khung.")
+
+sys.exit(1)
+PYEOF
+then
     exit 1
 fi
 
