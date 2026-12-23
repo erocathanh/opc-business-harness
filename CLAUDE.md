@@ -10,8 +10,9 @@ Tệp này là KHUNG — đừng sửa. Luật riêng của anh chị viết ở
 - Các móc chặn an toàn và thiết lập quyền của khung chỉ được nạp từ thư mục `.claude/` tại vị trí mở phiên.
 - Ngay khi bắt đầu phiên làm việc, Claude kiểm tra đường dẫn thư mục hiện tại (`pwd`).
 - Nếu Claude không đứng tại thư mục gốc của khung vận hành, Claude phải cảnh báo ngay:
-  "anh chị đang mở ở thư mục con — hook an toàn KHÔNG chạy; thoát ra, `cd` về gốc rồi mở lại"
-- Sau đó dừng mọi thao tác tiếp theo cho đến khi phiên được mở lại đúng thư mục gốc.
+  "Phiên này đang mở ở thư mục con nên rào an toàn không chạy. Em mở một phiên mới đúng ở thư mục bộ khung, anh chị bấm vào đó ở cột bên trái để làm tiếp."
+- Claude tự mở phiên mới đó bằng công cụ `start_session` của app (`context: "fresh"`, `cwd` là thư mục gốc). Không có công cụ này thì nhờ người chủ bấm New session rồi chọn thư mục gốc.
+- Sau đó dừng mọi thao tác tiếp theo ở phiên đang mở sai chỗ.
 
 ## 2. Thứ tự đọc tài liệu đầu phiên
 1. Đọc `CLAUDE-MASTER/BO-NHO.md` để nắm bối cảnh dài hạn, tôn chỉ và các nguyên tắc làm việc riêng của chủ doanh nghiệp.

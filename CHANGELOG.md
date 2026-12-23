@@ -12,6 +12,7 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 - **Máy chỉ có app Claude vẫn đạt bài kiểm.** Trước đây `check_machine.sh` coi thiếu lệnh `claude` riêng là chưa đạt, nên người chỉ dùng app bị kẹt ở bước tự kiểm.
 - **AI thử rào ở đầu phiên mới.** Không thấy chặn thì AI dừng, chưa làm việc thật.
 - **Có hướng dẫn riêng cho AI** (`CAI-CUNG-AI.md`), bảy bước, từ xem máy tới việc thật đầu tiên. Mang dữ liệu từ thư mục cũ sang cũng do AI làm (`HUONG-DAN-GHEP.md`).
+- **Mở nhầm thư mục con thì AI mở giúp phiên mới đúng chỗ,** không bảo anh chị gõ lệnh để quay về.
 - **Làm lại từ đầu dễ hơn.** Máy đã có thư mục trùng tên thì đổi tên thư mục đó rồi tải lại, tệp bên trong vẫn còn nguyên.
 
 ## [v18.5] — 2026-12-23
