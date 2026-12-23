@@ -1,6 +1,6 @@
-# MANIFEST — opc-business-harness (2026-12-23 20:39 London)
+# MANIFEST — opc-business-harness (2026-12-23 21:06 London)
 
-Băm từ commit `f64ef12` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
+Băm từ commit `a8f3b10` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
 
 md5(8)    cỡ(byte)  tệp
 dcaed6d7      47397  .claude/hooks/bash_parser.py
@@ -39,8 +39,8 @@ e0156f57       1081  CAC-DU-AN/DU-AN-MAU-SU-THAT/DU-AN.md
 d41d8cd9          0  CAC-DU-AN/DU-AN-MAU-SU-THAT/THAM-KHAO/.gitkeep
 96a0c6ea        504  CAC-DU-AN/DU-AN-MAU-SU-THAT/nhat-ky.md
 ad5fd2f0       1446  CAC-DU-AN/README.md
-7d292175       9132  CAI-CUNG-AI.md
-5a616e43      34905  CHANGELOG.md
+e52213ec       9172  CAI-CUNG-AI.md
+7cad858b      35027  CHANGELOG.md
 30792eb7       5271  CLAUDE-MASTER/BANG-DIEU-KHIEN.template.md
 1279e59d       2514  CLAUDE-MASTER/BO-NHO.template.md
 cfdccde0      13857  CLAUDE-MASTER/CLAUDE.md
