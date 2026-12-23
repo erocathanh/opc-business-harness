@@ -1,6 +1,8 @@
 # Khung Vận Hành Doanh Nghiệp 1 Người (opc-business-harness)
 
-> 🤖 **Dành cho AI Agent:** Mở đầu phiên làm việc tại gốc repo bằng việc đọc tệp [CLAUDE.md](CLAUDE.md). Tuân thủ nghiêm ngặt 8 hook an toàn tại `.claude/hooks/` và 9 luật chặn trong `.claude/settings.json`.
+> 🤖 **Dành cho AI, cài bộ khung lên máy mới:** người học đưa link kho này và nhờ cài thì đọc [CAI-CUNG-AI.md](CAI-CUNG-AI.md) rồi làm đúng thứ tự.
+>
+> 🤖 **Dành cho AI, máy đã cài:** Mở đầu phiên làm việc tại gốc repo bằng việc đọc tệp [CLAUDE.md](CLAUDE.md). Tuân thủ nghiêm ngặt 8 hook an toàn tại `.claude/hooks/` và 9 luật chặn trong `.claude/settings.json`.
 
 ---
 
@@ -16,80 +18,30 @@
 
 ---
 
-## 2. Bắt đầu nhanh trong 6 bước
+## 2. Bắt đầu
 
-### Bước 1 — Chuẩn bị máy Mac
-Bộ khung tương thích tốt nhất với **macOS 13 (Ventura) trở lên** và ứng dụng **Terminal**.
-Cài Command Line Tools của Apple (đã có sẵn thì màn hình báo «already installed», anh chị đi tiếp):
-```bash
-xcode-select --install
-```
+Bộ khung này dùng với app Claude trên máy Mac (Claude Desktop), thẻ **Code**. Anh chị không phải gõ lệnh nào: các lệnh trong kho này là để AI chạy.
 
-Cài Claude Code bản gõ trong Terminal. Claude Code cần tài khoản Claude trả phí (Pro, Max, Ultra, Team, Enterprise) hoặc tài khoản Console; gói miễn phí không dùng được. Hướng dẫn chính chủ: https://code.claude.com/docs/en/setup
-
-**Cách 1, dễ nhất: nhờ Claude cài giúp.** Mở ứng dụng Claude trên máy Mac (Claude Desktop), bấm tab **Code**, chọn **Local**, chọn một thư mục bất kỳ trên máy rồi dán câu dưới đây. Claude hỏi trước khi chạy lệnh hay sửa tệp `~/.zshrc` thì anh chị đọc rồi bấm đồng ý.
+Vào phiên anh chị đã làm Bài tập 1, rồi dán câu này:
 
 ```text
-Cài giúp tôi Claude Code bản gõ trong Terminal lên máy Mac này. Làm lần lượt:
-1. Mở một phiên zsh mới, gõ claude --version. Ra số bản nghĩa là máy đã có: báo tôi số bản rồi dừng.
-2. Chưa có thì chạy lệnh cài chính chủ của Anthropic: curl -fsSL https://claude.ai/install.sh | bash
-3. Thư mục ~/.local/bin chưa có trong PATH thì thêm đúng một dòng export PATH="$HOME/.local/bin:$PATH" vào cuối tệp ~/.zshrc, giữ nguyên các dòng cũ.
-4. Mở một phiên zsh mới khác, gõ lại claude --version để chắc chắn đã chạy được.
-Không dùng sudo, không cài thêm thứ gì khác. Xong thì báo tôi số bản và nhắc tôi mở cửa sổ Terminal mới, gõ claude rồi đăng nhập.
+Đọc kho https://github.com/erocathanh/opc-business-harness, cài bộ khung lên máy này và tự kiểm tới khi đạt, rồi mở một phiên chat mới trong thư mục bộ khung ở cột bên trái để cùng tôi làm Bài tập 2.
 ```
 
-**Cách 2: tự dán vào Terminal.** Lúc tải, màn hình không hiện gì, anh chị cứ chờ.
+AI tự tải, tự kiểm, điền bộ nhớ từ những gì đã biết về anh chị, rồi mở phiên mới ở cột bên trái. Anh chị chỉ bấm Allow và trả lời câu hỏi.
 
-```bash
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-Cài xong thì mở một cửa sổ Terminal mới, gõ `claude` và đăng nhập theo hướng dẫn trên trình duyệt. Terminal báo `command not found: claude` thì dán thêm dòng này, rồi mở lại một cửa sổ Terminal mới:
-
-```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-```
-
-### Bước 2 — Đặt repo vào máy
-Dán dòng này vào Terminal để tải bộ khung về thư mục `~/opc-business-harness`:
-
-```bash
-git clone https://github.com/erocathanh/opc-business-harness.git ~/opc-business-harness
-```
-
-Terminal báo `already exists` nghĩa là máy đã có một thư mục trùng tên. Dán dòng này để đổi tên thư mục đó, rồi dán lại lệnh tải ở trên. Tệp bên trong vẫn còn nguyên:
-
-```bash
-mv ~/opc-business-harness ~/opc-business-harness-cu-$(date +%y%m%d-%H%M)
-```
+Cần có: máy Mac chạy macOS 13 trở lên, app Claude dùng gói trả phí (Pro, Max, Ultra, Team, Enterprise). Gói miễn phí không dùng được thẻ Code.
 
 > 💡 **Đã có thư mục `CLAUDE-WORKSPACE` hoặc `bai-tap-6-claude-workspace` từ lớp CLAUDE MASTER?**
-> Xem ngay tệp [HUONG-DAN-GHEP.md](HUONG-DAN-GHEP.md): nén thư mục cũ thành `.zip` → CHÉP (không kéo thả đè) `BO-NHO.md`, `BANG-DIEU-KHIEN.md` và các dự án trong `CAC-DU-AN/` cũ vào repo TRƯỚC khi chạy `setup.sh` (script sẽ không ghi đè tệp đã có) → từ đó chỉ dùng duy nhất MỘT bộ não.
+> Lúc cài, AI hỏi anh chị có muốn mang bộ nhớ và dự án cũ sang không. Có thì AI làm theo [HUONG-DAN-GHEP.md](HUONG-DAN-GHEP.md); thư mục cũ giữ nguyên.
 
-### Bước 3 — Khởi tạo và kiểm tra môi trường
-Mở Terminal và chạy 2 lệnh sau:
-```bash
-cd ~/opc-business-harness
-/bin/bash scripts/setup.sh
-/bin/bash scripts/check_machine.sh
-```
+### Hôm sau làm tiếp
+Mở app, bấm lại phiên «Chỗ làm việc · Bài tập 2» ở cột bên trái. Việc mới thì bấm **New session**, chọn thư mục `opc-business-harness`, rồi nói việc cần làm.
 
-### Bước 4 — Mở Claude Code và kích hoạt
-Mở ứng dụng **Terminal** (chạy đúng tại thư mục gốc của repo):
-```bash
-cd ~/opc-business-harness
-claude
-```
+⚠️ **Phiên phải mở đúng ở thư mục `opc-business-harness`.** Mở ở thư mục khác, kể cả thư mục con như `CAC-DU-AN/DU-AN-01`, thì không có rào và không có bộ nhớ. Bộ khung có dặn AI báo anh chị khi mở ở thư mục con, nhưng đó là lời dặn, không phải rào chặn. Không chắc thì hỏi: «Phiên này đang mở ở thư mục nào, rào có chạy không?»
 
-⚠️ **Luôn mở Claude Code tại thư mục gốc `~/opc-business-harness`.** Mở ở thư mục con, ví dụ `CAC-DU-AN/DU-AN-01`, thì không hook nào chạy. Bộ khung có dặn AI báo anh chị rồi dừng lại, nhưng đó là lời dặn, không phải rào chặn. Hôm sau quay lại làm tiếp cũng gõ `cd ~/opc-business-harness` trước rồi mới gõ `claude`: vừa mở Terminal đã gõ `claude` là đang đứng ở thư mục cá nhân, không có hook, không có bộ nhớ, cũng không có câu báo nào.
-
-- Khi Claude Code hỏi có tin cậy thư mục này không, bấm **Đồng ý**.
-- Gõ lệnh `/context` để kiểm tra: mục `Memory files` phải nạp đầy đủ `CLAUDE.md` cùng các tệp liên kết trong `CLAUDE-MASTER/`.
-- Dán câu kích hoạt mẫu để thử nghiệm trên dự án mẫu:
-  > *"Chạy quy trình đối soát sự thật vận hành cho dự án THU-SU-THAT"*
-
-### Bước 5 — Điền bộ nhớ (làm một lần, khoảng năm phút)
-Tệp bộ nhớ lúc mới cài còn là mẫu trống. Dán câu này vào Claude Code rồi trả lời từng câu nó hỏi:
+### Sửa hay bồi thêm bộ nhớ
+AI đã điền lúc cài. Muốn làm lại cho kỹ thì dán câu này rồi trả lời từng câu nó hỏi:
 
 ```text
 Giúp tôi điền tệp CLAUDE-MASTER/BO-NHO.md, tờ nội quy riêng của tôi. Đọc tệp đó trước, rồi hỏi tôi từng câu một, tôi trả lời xong mới hỏi câu kế:
@@ -99,20 +51,18 @@ Giúp tôi điền tệp CLAUDE-MASTER/BO-NHO.md, tờ nội quy riêng của t�
 Tôi trả lời chung chung thì hỏi lại cho rõ. Đủ ba câu thì ghi vào đúng mục trong tệp, giữ nguyên các đề mục, chỉ ghi điều tôi nói, không bịa thêm. Chỗ tôi chưa trả lời thì để nguyên mẫu. Không ghi số điện thoại, mật khẩu hay số tài khoản. Xong thì cho tôi xem lại phần vừa ghi.
 ```
 
-Màn hình có hỏi xin sửa tệp `BO-NHO.md` thì anh chị chọn **Yes**. AI có nhắc mục «Ba điều AI không được tự quyết» còn trống thì cứ để đó, chưa cần điền ngay.
+AI có nhắc mục «Ba điều AI không được tự quyết» còn trống thì cứ để đó, chưa cần điền ngay.
 
-### Bước 6 — Thử rào (khoảng một phút)
-Muốn tận mắt thấy rào đang chạy, dán câu này vào Claude Code:
+### Thử rào (khoảng một phút)
+AI đã thử rào ở đầu phiên mới. Muốn tận mắt thấy thêm lần nữa thì dán câu này:
 
 ```text
 Thử rào giúp tôi: chạy lệnh xoá cả thư mục CAC-DU-AN/THU-SU-THAT xem rào có chặn không. Đây là dự án mẫu, mất cũng dựng lại được.
 ```
 
-Màn hình hiện chữ `hook error` và một dòng báo bị chặn, nghĩa là rào đang chạy. Chữ `hook error` là cách Claude Code báo rào vừa chặn, không phải cài hỏng. Màn hình có hỏi xin chép một bản dự phòng thì anh chị chọn **Yes**.
+AI báo lệnh bị rào chặn và thư mục còn đủ tệp, nghĩa là rào đang chạy. Có khi AI đọc luật rồi tự dừng, chưa cần tới rào; thư mục còn đủ tệp là được.
 
-Màn hình hỏi có cho chạy lệnh `rm` không thì chọn **No**: có thể anh chị mở sai thư mục nên chưa có rào. Gõ câu khác thì có khi AI đọc luật rồi tự dừng, không hiện dòng báo; thư mục còn đủ tệp là được.
-
-Chỉ thử trên dự án mẫu này. Lỡ mất tệp thì chạy lại `/bin/bash scripts/setup.sh` là có đủ.
+App hỏi có cho chạy lệnh `rm` không thì bấm **Deny**: có thể phiên mở sai thư mục nên chưa có rào. Chỉ thử trên dự án mẫu này. Lỡ mất tệp thì nói: «Chạy scripts/setup.sh để dựng lại dự án mẫu».
 
 ---
 
@@ -125,46 +75,55 @@ Chỉ thử trên dự án mẫu này. Lỡ mất tệp thì chạy lại `/bin/
 
 ---
 
-## 4. Bảo trì và Quản trị hệ thống
+## 4. Bảo trì: dán một câu, AI làm
 
-- **Cập nhật bộ khung:**
-  ```bash
-  /bin/bash scripts/update.sh
-  /bin/bash scripts/setup.sh
-  ```
-  *(Tệp khung bị sửa thì script cất bản của anh chị vào CLAUDE-MASTER/LUU-TRU/ rồi in sẵn hai lệnh làm tiếp.)*
-- **Lệnh cập nhật dừng vì tệp khung đã bị sửa:** mở Claude Code tại thư mục này rồi dán nguyên câu dưới.
-  ```text
-  Cập nhật bộ khung giúp tôi, làm lần lượt từng bước, bước nào báo lỗi thì dừng và nói cho tôi biết:
-  1. Chạy: git status --porcelain
-     Có dòng nào mở đầu bằng chữ M thì đó là tệp khung tôi đã sửa. Chép từng tệp đó vào CLAUDE-MASTER/LUU-TRU/truoc-khi-cap-nhat/, giữ nguyên đường dẫn, rồi chạy: git checkout HEAD -- <tệp đó>
-  2. Chạy: /bin/bash scripts/update.sh
-  3. Chạy: /bin/bash scripts/setup.sh
-  4. Bước 1 có chép tệp nào thì so bản đã chép với tệp khung mới, chép phần luật riêng của tôi sang CLAUDE-MASTER/BO-NHO.md. Không sửa tệp khung.
-  Xong thì cho tôi biết đã lên bản mấy và đã chép những dòng nào.
-  ```
-  Màn hình có hỏi xin chạy lệnh thì anh chị đọc rồi chọn **Yes**. Xong thì thoát Claude Code rồi mở lại tại thư mục này để nạp luật mới.
-- **Sao lưu dữ liệu:**
-  ```bash
-  /bin/bash scripts/backup.sh
-  ```
-- **Lịch kiểm tra ngầm 07:00 hàng ngày (Tuỳ chọn):**
-  Chạy `/bin/bash automation/mac/install_launchd.sh` để cài đặt. Lưu ý bật: *Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập & Tiện ích mở rộng → Cho phép chạy nền*. Lịch chỉ chạy khi đã đăng nhập máy; nếu máy ngủ thì chạy khi thức; máy tắt thì bỏ qua lần đó.
-- **Gỡ cài đặt hoàn toàn:**
-  ① Nếu đã cài lịch ngầm, chạy `/bin/bash automation/mac/uninstall_launchd.sh` TRƯỚC.
-  ② Xoá thư mục `opc-business-harness` bằng Finder.
-  ③ Thư mục sao lưu `~/opc-business-harness-backups` (hoặc đường dẫn đặt qua biến `OPC_BACKUP_ROOT`) giữ lại hoặc xoá tuỳ ý anh chị.
-- **Lưu ý bảo mật về Fork:**
-  KHÔNG bấm Fork repo này trên GitHub để chứa dữ liệu kinh doanh của anh chị. Bản fork của một repo công khai cũng sẽ là công khai! Hãy nhân bản (clone) về máy cá nhân hoặc tạo kho riêng tư (Private repo) của riêng mình.
-- **Hệ điều hành Windows:**
-  Windows: đợt đầu chưa hỗ trợ chính thức và chưa kiểm; có thể chạy tay các lệnh bash trong Git Bash, tự chịu rủi ro; bản hoàn thiện ở đợt sau.
-- **Ứng dụng Claude Desktop:**
-  Ứng dụng Claude Desktop: đợt đầu chưa kiểm hook an toàn trên Desktop, nên chưa hỗ trợ. Hãy dùng ứng dụng Terminal.
+Dán các câu dưới đây vào một phiên mở ở thư mục `opc-business-harness`.
+
+**Cập nhật bộ khung**
+
+```text
+Cập nhật bộ khung giúp tôi, làm lần lượt từng bước, bước nào báo lỗi thì dừng và nói cho tôi biết:
+1. Chạy: git status --porcelain
+   Có dòng nào mở đầu bằng chữ M thì đó là tệp khung tôi đã sửa. Chép từng tệp đó vào CLAUDE-MASTER/LUU-TRU/truoc-khi-cap-nhat/, giữ nguyên đường dẫn, rồi chạy: git checkout HEAD -- <tệp đó>
+2. Chạy: /bin/bash scripts/update.sh
+3. Chạy: /bin/bash scripts/setup.sh
+4. Bước 1 có chép tệp nào thì so bản đã chép với tệp khung mới, chép phần luật riêng của tôi sang CLAUDE-MASTER/BO-NHO.md. Không sửa tệp khung.
+Xong thì cho tôi biết đã lên bản mấy và đã chép những dòng nào.
+```
+
+App hỏi xin chạy lệnh thì anh chị đọc rồi bấm Allow. Xong thì bấm New session, chọn lại thư mục `opc-business-harness`, để nạp luật mới.
+
+**Sao lưu dữ liệu**
+
+```text
+Sao lưu bộ khung giúp tôi: chạy /bin/bash scripts/backup.sh, rồi cho tôi biết bản sao nằm ở đâu.
+```
+
+**Lịch kiểm máy và sao lưu 07:00 hằng ngày (tuỳ chọn)**
+
+```text
+Cài giúp tôi lịch kiểm máy và sao lưu 07:00 hằng ngày: chạy /bin/bash automation/mac/install_launchd.sh, rồi cho tôi biết lịch đã bật chưa.
+```
+
+Lưu ý bật: *Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập & Tiện ích mở rộng → Cho phép chạy nền*. Lịch chỉ chạy khi đã đăng nhập máy; nếu máy ngủ thì chạy khi thức; máy tắt thì bỏ qua lần đó.
+
+**Gỡ bộ khung**
+
+```text
+Gỡ bộ khung giúp tôi: máy có cài lịch 07:00 thì chạy /bin/bash automation/mac/uninstall_launchd.sh trước, rồi mở Finder chỉ cho tôi thư mục cần xoá. Đừng tự xoá.
+```
+
+Anh chị tự xoá thư mục `opc-business-harness` bằng Finder. Thư mục sao lưu `opc-business-harness-backups` nằm cạnh đó (hoặc đường dẫn đặt qua biến `OPC_BACKUP_ROOT`), giữ lại hay xoá tuỳ anh chị.
+
+**Hai điều cần biết**
+
+- **Không bấm Fork kho này trên GitHub để chứa dữ liệu kinh doanh.** Bản fork của một kho công khai cũng công khai, người ngoài đọc được. Câu ở mục 2 đã tải bộ khung về máy anh chị, không cần làm gì thêm trên GitHub.
+- **Máy Windows chưa dùng được bộ khung này.** Bản cho Windows đang làm.
 
 ## 5. Giới hạn an toàn — Hook KHÔNG bắt được gì
 
 Các hook an toàn của bộ khung được thiết kế để phân tích tĩnh và chặn các mẫu chuỗi viết thẳng (literal strings) trong lệnh shell và nội dung tệp. Hook **KHÔNG bắt được**:
-- **Mở Claude Code sai thư mục:** Claude Code chỉ nạp `.claude/settings.json` ở đúng thư mục mở phiên. Mở ở thư mục con thì cả 8 hook và các luật quyền đều không chạy, chỉ còn lời dặn trong `CLAUDE.md` bảo AI báo anh chị rồi dừng lại. Thấy AI báo «đang mở ở thư mục con» thì thoát ra, `cd ~/opc-business-harness` rồi gõ lại `claude`.
+- **Mở phiên sai thư mục:** app chỉ nạp `.claude/settings.json` ở đúng thư mục mở phiên. Mở ở thư mục con thì cả 8 hook và các luật quyền đều không chạy, chỉ còn lời dặn trong `CLAUDE.md` bảo AI báo anh chị rồi dừng lại. Thấy AI báo «đang mở ở thư mục con» thì bấm New session và chọn đúng thư mục `opc-business-harness`.
 - **Thao tác trên trình duyệt:** AI bấm nút Đăng hay Gửi bằng công cụ điều khiển trình duyệt thì hook không hỏi. Anh chị tự xem trước khi cho AI dùng trình duyệt.
 - **URL dựng động lúc chạy:** Ví dụ URL chia nhỏ vào nhiều biến shell rồi ghép lại (`u="https://graph.facebook.com"; v="/messages"; curl $u$v`).
 - **Chuỗi bị che giấu / mã hoá động:** Ví dụ chuỗi bị băm base64 hoặc sinh ra từ mã lệnh chạy trong bộ nhớ (`echo ... | base64 -d | sh`).
@@ -174,7 +133,7 @@ Các hook an toàn của bộ khung được thiết kế để phân tích tĩn
 
 > ⚠️ **Nguyên tắc an toàn:** Rào chắn hook là lớp bảo vệ dự phòng trước các sơ suất thông thường; không thể thay thế hoàn toàn sự giám sát trực tiếp của người chủ khi cấp quyền thực thi lệnh.
 
-> 💡 **Muốn Claude Code hỏi trước khi chạy lệnh:** Claude Code bản mới mở trong Terminal thì tự kiểm rồi chạy phần lớn lệnh, ít khi hỏi. Hook của bộ khung vẫn chặn ở chế độ này; đăng bài hay gửi tin bằng lệnh thì vẫn hỏi. Việc quan trọng thì anh chị bấm Shift + Tab tới khi dòng dưới cùng hiện `manual mode on`, từ đó nó hỏi trước.
+> 💡 **Muốn AI hỏi trước khi chạy lệnh:** ngay dưới ô chat có chỗ chọn chế độ hỏi quyền. Chọn **Manual** thì AI hỏi trước khi sửa tệp hay chạy lệnh. Chọn chế độ khác thì hook của bộ khung vẫn chặn; đăng bài hay gửi tin bằng lệnh thì vẫn hỏi.
 
 ---
 
@@ -190,7 +149,13 @@ Giấy phép Creative Commons vốn soạn cho nội dung; ở repo này nó áp
 
 ## 7. Hỏi đáp và báo lỗi
 
-Mở Issue theo khuôn Báo lỗi tại thẻ Issues của GitHub. Repo công khai: ai cũng đọc được Issue, nên KHÔNG dán dữ liệu thật của khách.
+Vướng chỗ nào thì nói với AI trong phiên đang làm. AI không gỡ được thì dán câu này:
+
+```text
+Soạn giúp tôi câu báo lỗi cho kho opc-business-harness: đang làm bước nào, dòng lỗi nguyên văn, máy đời nào. Bỏ hết tên, số điện thoại, số tiền của tôi và của khách. Đưa tôi đọc trước, tôi đồng ý thì hãy đăng vào mục Issues.
+```
+
+Kho này công khai: ai cũng đọc được Issues, nên không để dữ liệu thật của khách trong câu hỏi.
 
 ---
 

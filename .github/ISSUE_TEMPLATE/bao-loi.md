@@ -10,20 +10,21 @@ title: '[Báo lỗi] '
 - Phiên bản macOS: (ví dụ: macOS 14.5 Sonoma / macOS 13.6 Ventura)
 - Đời máy: (ví dụ: Apple Silicon M1/M2/M3 hay Intel)
 
-### 2. Bước gặp lỗi trong README
-- Bước đang thực hiện: (ví dụ: Bước 3 - Chạy setup.sh / Bước 4 - Mở Claude)
+### 2. Đang làm tới bước nào
+- Bước: (ví dụ: dán câu cài ở mục 2 của README / AI đang chạy phép kiểm / phiên mới đang thử rào)
 
-### 3. Lệnh đã chạy trong Terminal
-```bash
-# Dán lệnh anh chị đã chạy tại đây
-```
-
-### 4. Dòng thông báo lỗi (đã che thông tin nhạy cảm)
+### 3. Câu anh chị đã dán, hoặc lệnh AI đã chạy
 ```text
-# Dán thông báo lỗi trên màn hình tại đây (nhớ kiểm tra không để lọt PII/token)
+Dán ở đây
 ```
 
-### 5. Kết luận của lệnh `check_machine.sh`
-```bash
-# Dán kết quả chạy lệnh: /bin/bash scripts/check_machine.sh
+### 4. Dòng báo lỗi nguyên văn (đã che thông tin riêng)
+```text
+Dán ở đây, nhớ kiểm lại không còn tên khách, số điện thoại, chìa hay token
+```
+
+### 5. Kết luận của phép kiểm máy
+Nói với AI: «Chạy scripts/check_machine.sh rồi cho tôi dòng KẾT LUẬN», rồi dán vào đây.
+```text
+Dán ở đây
 ```

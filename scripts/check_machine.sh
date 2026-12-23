@@ -99,18 +99,11 @@ fi
 
 echo "--- Kiểm tra các mục tuỳ chọn ---"
 
-# 7. Tuỳ chọn: claude CLI trên PATH
+# 7. Thông tin: app Claude (thẻ Code) có sẵn Claude Code, không cần lệnh claude riêng nên không tính là thiếu
 if which claude >/dev/null 2>&1; then
-    echo "✅ Công cụ Claude Code: $(which claude)"
+    echo "✅ Lệnh claude riêng: $(which claude)"
 else
-    if [ -x "$HOME/.local/bin/claude" ]; then
-        echo "⚠️ Claude Code đã cài tại ~/.local/bin/claude nhưng chưa có trong PATH"
-        echo "   CÀI: echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc"
-        HAS_OPTIONAL_WARNING=1
-    else
-        echo "⚠️ Chưa tìm thấy lệnh claude trên PATH. Cần cài Claude Code để chạy."
-        HAS_OPTIONAL_WARNING=1
-    fi
+    echo "ℹ️  Máy không có lệnh claude riêng: không sao, app Claude (thẻ Code) đã có sẵn Claude Code."
 fi
 
 # 8. Tuỳ chọn: 3 tệp CLAUDE-MASTER

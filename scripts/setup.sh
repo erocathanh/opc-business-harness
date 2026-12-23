@@ -145,9 +145,9 @@ echo "========================================="
 echo "✅ Cài đặt hoàn tất!"
 echo "Bước tiếp theo:"
 echo "1. Chạy kiểm tra môi trường: /bin/bash scripts/check_machine.sh"
-echo "2. Mở Claude Code tại thư mục này: claude"
+echo "2. Mở phiên mới trong app Claude (thẻ Code), chọn đúng thư mục này: $ROOT"
 if [ -f "$ROOT/CLAUDE-MASTER/BO-NHO.md" ] && grep -qF '[Lĩnh vực hoạt động của tôi]' "$ROOT/CLAUDE-MASTER/BO-NHO.md"; then
-    echo "3. Điền bộ nhớ, làm một lần, khoảng năm phút. Trong Claude Code, dán câu này rồi trả lời từng câu:"
+    echo "3. Điền bộ nhớ, làm một lần, khoảng năm phút. Trong phiên đó, dán câu này rồi trả lời từng câu:"
     if [ -f "$ROOT/CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt" ]; then
         awk '{ print "   " $0 }' "$ROOT/CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt"
     fi

@@ -4,6 +4,16 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 
 ---
 
+## [v18.6] — 2026-12-23
+
+**Anh chị được gì:**
+- **Cài bằng một câu.** Dán câu ở đầu `README.md` vào app Claude, thẻ Code. AI tự tải, tự kiểm, điền bộ nhớ từ những gì đã biết về anh chị, rồi mở phiên mới đúng trong thư mục bộ khung.
+- **Chỉ dùng app Claude.** Mọi việc với bộ khung nay là một câu để dán: cài, thử rào, sửa bộ nhớ, cập nhật, sao lưu, gỡ. Anh chị không phải gõ lệnh nào.
+- **Máy chỉ có app Claude vẫn đạt bài kiểm.** Trước đây `check_machine.sh` coi thiếu lệnh `claude` riêng là chưa đạt, nên người chỉ dùng app bị kẹt ở bước tự kiểm.
+- **AI thử rào ở đầu phiên mới.** Không thấy chặn thì AI dừng, chưa làm việc thật.
+- **Có hướng dẫn riêng cho AI** (`CAI-CUNG-AI.md`), bảy bước, từ xem máy tới việc thật đầu tiên. Mang dữ liệu từ thư mục cũ sang cũng do AI làm (`HUONG-DAN-GHEP.md`).
+- **Làm lại từ đầu dễ hơn.** Máy đã có thư mục trùng tên thì đổi tên thư mục đó rồi tải lại, tệp bên trong vẫn còn nguyên.
+
 ## [v18.5] — 2026-12-23
 
 **Anh chị được gì:**
