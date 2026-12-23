@@ -1,6 +1,6 @@
-# MANIFEST — opc-business-harness (2026-12-23 19:49 London)
+# MANIFEST — opc-business-harness (2026-12-23 20:24 London)
 
-Băm từ commit `2bc4c1f` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
+Băm từ commit `3fd29ba` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
 
 md5(8)    cỡ(byte)  tệp
 dcaed6d7      47397  .claude/hooks/bash_parser.py
@@ -21,7 +21,7 @@ bbe116ae       5399  .claude/skills/opc-wiki-source-of-truth/SKILL.md
 7a501db8      25183  .claude/skills/opc-wiki-source-of-truth/references/pii_patterns.py
 fba937a3       2409  .claude/skills/opc-wiki-source-of-truth/references/report-template.md
 19373440         19  .gitattributes
-2dbdf73d       1140  .github/ISSUE_TEMPLATE/bao-loi.md
+352ebb8f       1197  .github/ISSUE_TEMPLATE/bao-loi.md
 74c7aebc         28  .github/ISSUE_TEMPLATE/config.yml
 215424a5        297  .gitignore
 8a9cc504       1007  ADDITIONAL-PERMISSIONS.md
@@ -39,23 +39,24 @@ e0156f57       1081  CAC-DU-AN/DU-AN-MAU-SU-THAT/DU-AN.md
 d41d8cd9          0  CAC-DU-AN/DU-AN-MAU-SU-THAT/THAM-KHAO/.gitkeep
 96a0c6ea        504  CAC-DU-AN/DU-AN-MAU-SU-THAT/nhat-ky.md
 ad5fd2f0       1446  CAC-DU-AN/README.md
-8ebeb3b2      33588  CHANGELOG.md
+7d292175       9132  CAI-CUNG-AI.md
+b9ce1d47      34775  CHANGELOG.md
 30792eb7       5271  CLAUDE-MASTER/BANG-DIEU-KHIEN.template.md
 1279e59d       2514  CLAUDE-MASTER/BO-NHO.template.md
 cfdccde0      13857  CLAUDE-MASTER/CLAUDE.md
 d41d8cd9          0  CLAUDE-MASTER/LUU-TRU/.gitkeep
 cdefc2d6        750  CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt
 9e033789       2300  CLAUDE.md
-f3fa1523       2922  HUONG-DAN-GHEP.md
+e57959bd       2013  HUONG-DAN-GHEP.md
 f5a53c7a      19347  LICENSE
-1fd036de      16296  README.md
+0dd331b9      13428  README.md
 fc16d82a       3555  automation/mac/install_launchd.sh
 b70ee360        837  automation/mac/uninstall_launchd.sh
 9aa568f5       1336  scripts/backup.sh
-103e6a6b       6700  scripts/check_machine.sh
+a1b571a4       6497  scripts/check_machine.sh
 9351b3a8       4029  scripts/check_manifest.sh
 b00a4a42       1062  scripts/daily_check.sh
-f0584211       6066  scripts/setup.sh
+7a62d0e5       6105  scripts/setup.sh
 ec40a621      31914  scripts/test_hooks.sh
 59628264       6113  scripts/update.sh
 7eaf8387        116  tests/hooks/block_external_scan/allow-H086.json
