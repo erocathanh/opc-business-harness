@@ -1,6 +1,6 @@
-# MANIFEST — opc-business-harness (2026-12-24 01:57 London)
+# MANIFEST — opc-business-harness (2026-12-24 04:16 London)
 
-Băm từ commit `b61cb79` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
+Băm từ commit `d5d28a0` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
 
 md5(8)    cỡ(byte)  tệp
 dcaed6d7      47397  .claude/hooks/bash_parser.py
@@ -14,7 +14,7 @@ f0a0df92       3405  .claude/hooks/harness_layout.py
 050ea3d6       4156  .claude/hooks/lock_raw_inputs.py
 4b922d2d      26815  .claude/hooks/protect_final_outputs.py
 4e02ad48       4526  .claude/hooks/remind_cross_check.py
-0aad4b98       2754  .claude/settings.json
+8cc76fbd       2754  .claude/settings.json
 bbe116ae       5399  .claude/skills/opc-wiki-source-of-truth/SKILL.md
 66b9cbf6       1533  .claude/skills/opc-wiki-source-of-truth/references/column-schema.md
 8554ed63       4008  .claude/skills/opc-wiki-source-of-truth/references/mask_pii.py
@@ -39,17 +39,17 @@ e0156f57       1081  CAC-DU-AN/DU-AN-MAU-SU-THAT/DU-AN.md
 d41d8cd9          0  CAC-DU-AN/DU-AN-MAU-SU-THAT/THAM-KHAO/.gitkeep
 96a0c6ea        504  CAC-DU-AN/DU-AN-MAU-SU-THAT/nhat-ky.md
 ad5fd2f0       1446  CAC-DU-AN/README.md
-e52213ec       9172  CAI-CUNG-AI.md
-7cad858b      35027  CHANGELOG.md
+04ffa045       9406  CAI-CUNG-AI.md
+ad812cf5      36054  CHANGELOG.md
 30792eb7       5271  CLAUDE-MASTER/BANG-DIEU-KHIEN.template.md
 1279e59d       2514  CLAUDE-MASTER/BO-NHO.template.md
-cfdccde0      13857  CLAUDE-MASTER/CLAUDE.md
+e6ec382b      14120  CLAUDE-MASTER/CLAUDE.md
 d41d8cd9          0  CLAUDE-MASTER/LUU-TRU/.gitkeep
 cdefc2d6        750  CLAUDE-MASTER/cau-lenh-dien-bo-nho.txt
 863b03f3       2585  CLAUDE.md
 e57959bd       2013  HUONG-DAN-GHEP.md
 f5a53c7a      19347  LICENSE
-0dd331b9      13428  README.md
+55768304      13958  README.md
 fc16d82a       3555  automation/mac/install_launchd.sh
 b70ee360        837  automation/mac/uninstall_launchd.sh
 9aa568f5       1336  scripts/backup.sh
@@ -547,6 +547,6 @@ bfbf89d7        278  tests/hooks/remind_cross_check/remind-dang-lam-missing-sect
 8ee81b08        371  tests/hooks/remind_cross_check/remind-header-in-sentence.json
 ab7086b8        242  tests/hooks/remind_cross_check/remind-uppercase-filename.json
 5a6af2ef       3330  tests/inbox_reader/mau-hop-thu.json
-301d5e3a      11648  tools/inbox-reader/README.md
-ef11ce40     173935  tools/inbox-reader/fetch_page_messages.py
-ba138f53       8907  tools/inbox-reader/save_token.py
+24697a77      12680  tools/inbox-reader/README.md
+57361819     182962  tools/inbox-reader/fetch_page_messages.py
+6fdd6495      15697  tools/inbox-reader/save_token.py
