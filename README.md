@@ -2,7 +2,7 @@
 
 > 🤖 **Dành cho AI, cài bộ khung lên máy mới:** người học đưa link kho này và nhờ cài thì đọc [CAI-CUNG-AI.md](CAI-CUNG-AI.md) rồi làm đúng thứ tự.
 >
-> 🤖 **Dành cho AI, máy đã cài:** Mở đầu phiên làm việc tại gốc repo bằng việc đọc tệp [CLAUDE.md](CLAUDE.md). Tuân thủ nghiêm ngặt 8 hook an toàn tại `.claude/hooks/` và 9 luật chặn trong `.claude/settings.json`.
+> 🤖 **Dành cho AI, máy đã cài:** Mở đầu phiên làm việc tại gốc repo bằng việc đọc tệp [CLAUDE.md](CLAUDE.md). Tuân thủ nghiêm ngặt 8 hook an toàn tại `.claude/hooks/` và 7 luật chặn trong `.claude/settings.json`.
 
 ---
 
@@ -11,7 +11,7 @@
 | Tính năng cốt lõi | Thời gian thực hiện (ước tính) | Kết quả đạt được |
 |---|---|---|
 | **Khởi tạo bộ não vận hành** | ~2 phút (ước) | Cấu trúc chuẩn gồm `CLAUDE-MASTER/` và bảng điều khiển 4 ô Q1–Q4 |
-| **Đối soát Sự Thật Vận Hành (OPC-15B)** | ~15 phút (ước) | Trích xuất phản hồi khách nguyên bản, đo tỷ lệ chuyển đổi và hoàn tiền thô, 4 điểm dừng bảo vệ |
+| **Đối soát Sự Thật Vận Hành (OPC-15B)** | AI chạy khoảng 1–2 phút; tính cả lúc đọc và trả lời, ~15 phút (ước) | Trích xuất phản hồi khách nguyên bản, đo tỷ lệ chuyển đổi và hoàn tiền thô, 4 điểm dừng bảo vệ |
 | **Đọc tin nhắn thô từ Trang (inbox-reader)** | ~5 phút (ước) | Tải tin nhắn khách qua Graph API an toàn (chỉ GET), tự động băm ẩn danh và che PII |
 | **Rào an toàn đa tầng (8 Hooks)** | Tức thời (0 giây) | Chặn `rm -rf`, chặn rò rỉ token API, khoá cứng dữ liệu thô `DAU-VAO`, bảo vệ bản chốt `DAU-RA` |
 | **Kiểm tra máy & Sao lưu tự động** | ~1 phút (ước) | Kịch bản tự động kiểm tra macOS, CLT, Python và sao lưu an toàn |
@@ -106,6 +106,14 @@ Cài giúp tôi lịch kiểm máy và sao lưu 07:00 hằng ngày: chạy /bin/
 ```
 
 Lưu ý bật: *Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập & Tiện ích mở rộng → Cho phép chạy nền*. Lịch chỉ chạy khi đã đăng nhập máy; nếu máy ngủ thì chạy khi thức; máy tắt thì bỏ qua lần đó.
+
+**Đọc tin nhắn khách của Trang Facebook (tuỳ chọn)**
+
+```text
+Giúp tôi đọc tin nhắn khách của Trang Facebook theo tools/inbox-reader/README.md. Chỉ tôi từng bước lấy chìa của Trang, rồi mở cửa sổ để tôi tự dán chìa vào đó.
+```
+
+Chìa của Trang giống chìa khoá nhà. Chỉ dán vào cửa sổ «Lưu chìa của Trang», không dán vào ô chat, không chụp màn hình lúc chìa đang hiện.
 
 **Gỡ bộ khung**
 

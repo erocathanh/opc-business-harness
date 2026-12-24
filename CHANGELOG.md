@@ -4,6 +4,16 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 
 ---
 
+## [v18.7] — 2026-12-24
+
+**Anh chị được gì:**
+- **Lưu chìa Trang Facebook bằng một cửa sổ nhỏ.** Nhờ AI mở cửa sổ, dán chìa vào đó, bấm Lưu. Mọi việc với bộ đọc hộp thư nay cũng làm ngay trong app Claude.
+- **AI không thấy chìa.** Chìa đi thẳng từ cửa sổ vào tệp riêng trên máy anh chị. Lưu xong, lệnh xoá chìa khỏi bộ nhớ tạm.
+- **Có câu để dán khi muốn đọc tin của Trang** (`README.md` mục 4).
+- **Tệp nộp bài đúng tên bạn, ảnh nộp đúng chỗ.** AI hỏi tên gọi tắt trước khi ghi tệp, và chỉ cách chụp đúng đoạn có câu chê với bản đã sửa.
+
+**Đổi ở phần luật:** hai mục cấm AI chạy `save_token.py` chuyển thành hỏi trước. AI chỉ mở được cửa sổ; không có `--cua-so` thì lệnh từ chối chìa đổ qua ống lệnh. AI vẫn bị chặn đọc thư mục cất chìa.
+
 ## [v18.6] — 2026-12-23
 
 **Anh chị được gì:**

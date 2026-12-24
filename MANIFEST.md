@@ -1,6 +1,6 @@
-# MANIFEST — opc-business-harness (2026-12-23 21:06 London)
+# MANIFEST — opc-business-harness (2026-12-24 01:57 London)
 
-Băm từ commit `a8f3b10` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
+Băm từ commit `b61cb79` — commit ngay trước commit ghi tệp này (tệp này tự nó không nằm trong danh sách). Kiểm lại: `bash scripts/check_manifest.sh`
 
 md5(8)    cỡ(byte)  tệp
 dcaed6d7      47397  .claude/hooks/bash_parser.py

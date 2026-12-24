@@ -13,7 +13,7 @@ Bộ công cụ hỗ trợ người chủ doanh nghiệp tải và lưu trữ ph
 ## 2. Bốn luật an toàn cốt lõi
 
 1. **Chỉ thực hiện lệnh GET:** Bộ đọc chỉ gửi yêu cầu lấy dữ liệu (GET), không có bất kỳ lệnh POST/PUT/DELETE hay API gửi tin nào.
-2. **Chìa khoá không bao giờ xuất hiện trên dòng lệnh:** Page Token được người chủ nhập ẩn danh qua ứng dụng Terminal và cất vào `~/.config/opc-business-harness/meta-page-token` với quyền bảo mật 600. Không bao giờ lưu token trong mã nguồn, git hay nhật ký.
+2. **Chìa khoá không bao giờ xuất hiện trên dòng lệnh hay trong ô chat:** người chủ tự dán Page Token vào một cửa sổ nhỏ, chữ được che, AI không nhìn thấy. Chìa được cất vào `~/.config/opc-business-harness/meta-page-token` với quyền bảo mật 600. Không bao giờ lưu token trong mã nguồn, git hay nhật ký.
 3. **Kết quả đưa vào thư mục riêng:** Tệp dữ liệu thô được ghi mới vào `CAC-DU-AN/<dự-án>/DAU-VAO/tin-nhan-khach/` với định dạng JSONL (quyền 600). Thư mục này được rào chắn bởi gitignore và hook an toàn.
 4. **Mặc định che thông tin định danh (PII):** Tự động thay ID người gửi và ID hội thoại bằng mã giả danh (tính từ tệp muối riêng của máy; lộ tệp muối thì mã không còn kín), che số điện thoại, email, số tài khoản. Tên khách hàng được nhận diện và che từ người gửi và từ `CLAUDE-MASTER/ten-that.txt`; tên gọi dưới 3 ký tự và tên khách KHÔNG có trong hai nguồn đó có thể còn sót, do đó người chủ cần đọc lại tệp trước khi đưa cho máy xử lý.
 
@@ -54,18 +54,23 @@ Tin có dữ liệu riêng viết khác thường mà bộ đọc dò ra nhưng 
    - Mở công cụ Graph API Explorer.
    - Tại ô **User or Page**, bấm chọn đúng Trang doanh nghiệp của anh chị (tài khoản thao tác cần có quyền quản trị hoặc nhắn tin trên Trang).
    - Bấm nút **Generate Token** để tạo Page Token ngắn hạn.
-4. **Lưu token an toàn vào máy:**
-   Mở ứng dụng Terminal và chạy lệnh sau (người chủ tự thao tác bằng tài khoản thường, không `sudo`, không nhờ AI chạy):
+4. **Lưu chìa vào máy bằng cửa sổ nhỏ:**
+   Chép chìa vừa tạo, rồi nói với AI: «Mở cửa sổ để tôi dán chìa của Trang.» AI chạy lệnh dưới đây, app hỏi thì bấm Allow:
    ```bash
-   python3 tools/inbox-reader/save_token.py
+   python3 tools/inbox-reader/save_token.py --cua-so
    ```
-    Dán token vừa lấy vào cửa sổ Terminal (ký tự sẽ được ẩn để bảo mật). Bộ lưu chìa chỉ chặn chuỗi rỗng, có khoảng trắng, có ký tự lạ, có dấu nháy, là đường dẫn, hoặc quá ngắn. Kho cấu hình cần đặt trên ổ hỗ trợ quyền POSIX (ổ trong của máy); ổ ngoài FAT/exFAT hay thư mục mạng có thể bị từ chối vì không giữ quyền 600/chủ sở hữu. Khi lưu, nếu tệp muối đã có sẵn, bộ lưu chìa kiểm tra chặt chẽ tính hợp lệ (phải là tệp thường, đúng 32 byte, thuộc người dùng hiện tại, không có nhiều tên liên kết; quyền lỏng ⇒ siết về 600 rồi dùng (có báo)) trước khi công bố chìa; nếu muối có sẵn không đạt chuẩn (lối tắt, không phải tệp thường, quá ngắn, dài hơn 32 byte, không thuộc người dùng hiện tại) sẽ từ chối lưu chìa. Khi tệp muối đang có nhiều tên liên kết (có thể một lượt lưu khác chưa dọn xong), bộ lưu chìa thử lại tối đa 3 lần cách 0.2s; nếu vẫn còn nhiều tên liên kết sẽ từ chối lưu chìa với hướng dẫn đợi một lúc rồi chạy lại, không tự ý đổi tên tệp muối. Thư mục cấu hình `opc-business-harness`, tệp chìa cũ hoặc tệp muối cũ nếu là lối tắt thì bộ lưu chìa từ chối thao tác (thư mục cha `~/.config` là lối tắt thì được chấp nhận).
+   - Máy hiện cửa sổ «Lưu chìa của Trang». Anh chị dán chìa vào ô rồi bấm **Lưu**. Chữ trong ô được che. AI chỉ nhận câu báo đã lưu hay chưa.
+   - **Không dán chìa vào ô chat.** Chữ trong ô chat được gửi tới máy chủ AI và nằm lại trong phiên. Lỡ dán rồi thì tạo chìa mới, bỏ chìa cũ.
+   - Cửa sổ chờ khoảng một phút rưỡi. Hết giờ thì nhờ AI mở lại.
+   - Lưu xong, lệnh xoá chìa khỏi bộ nhớ tạm, nếu bộ nhớ tạm vẫn đang giữ đúng chìa đó.
+
+   Chi tiết cho AI: chạy bằng tài khoản thường, không `sudo`. Bộ lưu chìa chỉ chặn chuỗi rỗng, có khoảng trắng, có ký tự lạ, có dấu nháy, là đường dẫn, hoặc quá ngắn. Kho cấu hình cần đặt trên ổ hỗ trợ quyền POSIX (ổ trong của máy); ổ ngoài FAT/exFAT hay thư mục mạng có thể bị từ chối vì không giữ quyền 600/chủ sở hữu. Khi lưu, nếu tệp muối đã có sẵn, bộ lưu chìa kiểm tra chặt chẽ tính hợp lệ (phải là tệp thường, đúng 32 byte, thuộc người dùng hiện tại, không có nhiều tên liên kết; quyền lỏng ⇒ siết về 600 rồi dùng (có báo)) trước khi công bố chìa; nếu muối có sẵn không đạt chuẩn (lối tắt, không phải tệp thường, quá ngắn, dài hơn 32 byte, không thuộc người dùng hiện tại) sẽ từ chối lưu chìa. Khi tệp muối đang có nhiều tên liên kết (có thể một lượt lưu khác chưa dọn xong), bộ lưu chìa thử lại tối đa 3 lần cách 0.2s; nếu vẫn còn nhiều tên liên kết sẽ từ chối lưu chìa với hướng dẫn đợi một lúc rồi chạy lại, không tự ý đổi tên tệp muối. Thư mục cấu hình `opc-business-harness`, tệp chìa cũ hoặc tệp muối cũ nếu là lối tắt thì bộ lưu chìa từ chối thao tác (thư mục cha `~/.config` là lối tắt thì được chấp nhận).
 
 ---
 
 ## 4. Cách sử dụng bộ đọc tin nhắn
 
-Sau khi đã lưu chìa thành công, chạy lệnh đọc tin:
+Lưu chìa xong, nói với AI: «Đọc tin nhắn của Trang về dự án <tên dự án>.» AI chạy lệnh dưới đây, app hỏi thì bấm Allow:
 ```bash
 python3 tools/inbox-reader/fetch_page_messages.py --du-an THU-SU-THAT
 ```
@@ -86,7 +91,7 @@ Không đặt tên dự án trùng tên dự án mẫu, kể cả viết thườ
 ### Một số lưu ý về giới hạn của Meta:
 - Mỗi hội thoại, Graph API chỉ trả về tối đa 20 tin nhắn gần nhất.
 - Các tin nhắn chờ hoặc hội thoại im lặng quá 30 ngày sẽ không xuất hiện trong danh sách.
-- Page Token ngắn hạn sẽ hết hạn sau một khoảng thời gian; khi hết hạn chỉ cần thao tác lại bước lấy token và chạy `save_token.py`.
+- Page Token ngắn hạn sẽ hết hạn sau một khoảng thời gian; khi hết hạn thì lấy chìa mới rồi nhờ AI mở lại cửa sổ dán chìa.
 - Quy định 24 giờ của Meta chỉ áp dụng khi GỬI tin nhắn. Bộ đọc này chỉ ĐỌC nên không bị ảnh hưởng bởi chính sách 24 giờ.
 
 ---

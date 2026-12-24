@@ -123,7 +123,7 @@ Ba dòng này nằm ở `CLAUDE-MASTER/BO-NHO.md`, mục «Ba điều AI không 
 
 ### Rào hành động ba trạng thái:
 - **ĐƯỢC LÀM:** Tạo tệp mới trong DANG-LAM/, thêm dòng ghi chép mới vào nhat-ky.md.
-- **PHẢI HỎI (chỉ thực hiện khi có người chủ đồng ý trực tiếp):** Sửa DU-AN.md hoặc CLAUDE-MASTER/BANG-DIEU-KHIEN.md; chốt bản cuối ("Chốt bản này"); lưu trữ dự án ("Lưu trữ dự án này"); máy bị chặn; chủ tự chép tệp vào DAU-VAO bằng Finder, hoặc tự chạy bộ đọc hộp thư trong Terminal (Claude chỉ được chạy `--self-test`). Riêng THAM-KHAO/ và BAN-MAU/ thì tôi tự sửa tay.
+- **PHẢI HỎI (chỉ thực hiện khi có người chủ đồng ý trực tiếp):** Sửa DU-AN.md hoặc CLAUDE-MASTER/BANG-DIEU-KHIEN.md; chốt bản cuối ("Chốt bản này"); lưu trữ dự án ("Lưu trữ dự án này"); máy bị chặn; chủ tự chép tệp vào DAU-VAO bằng Finder. Đọc hộp thư Trang: chủ nhờ thì Claude chạy `save_token.py --cua-so` để mở cửa sổ cho chủ tự dán chìa, rồi chạy `fetch_page_messages.py`; app hỏi thì chủ bấm Allow. Claude không xin chìa trong ô chat; chủ lỡ dán chìa vào ô chat thì Claude dặn chủ thu hồi chìa đó và tạo chìa mới. Riêng THAM-KHAO/ và BAN-MAU/ thì tôi tự sửa tay.
 - **BỎ KHỎI LƯỢT (không làm trong lượt vắng chủ; ghi "chờ duyệt" vào nhat-ky.md):** Xoá, ghi đè, gửi ra ngoài, đăng, cài đặt, thay đổi dữ liệu thật, và bước quyết của ba điều AI không được tự quyết.
 
 ### Nhật ký:
@@ -139,7 +139,7 @@ Mỗi bước xong, ghi một dòng vào tệp nhat-ky.md:
 | 2. Kết quả phải được ghi vào thư mục nào? | Thư mục `DANG-LAM/` và tệp `nhat-ky.md` của dự án. |
 | 3. Đầu ra phải đối chiếu với tiêu chuẩn nào? | Mục **Tiêu chuẩn** trong `SKILL.md` và mục **Đầu ra cần có** trong `DU-AN.md`. |
 | 4. Bước nào phải dừng lại hỏi người chủ? | Mục **Ba điều AI không được tự quyết** và điểm chặn an toàn trong tệp `BO-NHO.md`. |
-| 5. Phiên hiện tại đã có đúng quyền cần dùng chưa? | Mở `.claude/settings.json` ra ĐẾM, đừng tin dòng này. settings.json có 9 mục chặn (`Edit` ở THAM-KHAO/, `Edit` ở BAN-MAU/, `Bash(rm:*)` + `Edit(CAC-DU-AN/**/DAU-VAO/**)` + `Read(./.env)` + `Read(./.env.*)` + `Read(~/.config/opc-business-harness/**)` + 2 mục cấm máy chạy `save_token.py`), 2 mục hỏi trước (chạy bộ đọc hộp thư) và 8 hook. Luật `Edit` chặn cả việc TẠO tệp mới ở chỗ bị chặn. Hook chặn sửa hay ghi đè tệp đã có trong DAU-RA; tạo tệp chốt MỚI trong DAU-RA vẫn được. Ngoại lệ DUY NHẤT ở DAU-VAO: bộ đọc hộp thư chỉ TẠO tệp mới `hop-thu_<YYYYmmdd-HHMMSS>.jsonl` trong `DAU-VAO/tin-nhan-khach/`; không sửa, không xoá tệp có sẵn. Các quyền còn lại tôi tự kiểm trước khi rời bàn. |
+| 5. Phiên hiện tại đã có đúng quyền cần dùng chưa? | Mở `.claude/settings.json` ra ĐẾM, đừng tin dòng này. settings.json có 7 mục chặn (`Edit` ở THAM-KHAO/, `Edit` ở BAN-MAU/, `Bash(rm:*)` + `Edit(CAC-DU-AN/**/DAU-VAO/**)` + `Read(./.env)` + `Read(./.env.*)` + `Read(~/.config/opc-business-harness/**)`), 5 mục hỏi trước (mở cửa sổ nhập chìa của Trang, chạy bộ đọc hộp thư, lệnh có `--dong-y`) và 8 hook. Luật `Edit` chặn cả việc TẠO tệp mới ở chỗ bị chặn. Hook chặn sửa hay ghi đè tệp đã có trong DAU-RA; tạo tệp chốt MỚI trong DAU-RA vẫn được. Ngoại lệ DUY NHẤT ở DAU-VAO: bộ đọc hộp thư chỉ TẠO tệp mới `hop-thu_<YYYYmmdd-HHMMSS>.jsonl` trong `DAU-VAO/tin-nhan-khach/`; không sửa, không xoá tệp có sẵn. Các quyền còn lại tôi tự kiểm trước khi rời bàn. |
 
 ---
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Công cụ lưu khoá Page Token vào thư mục cấu hình an toàn trên máy cá nhân.
+"""Lưu chìa của Trang (Page Token) vào thư mục cấu hình an toàn trên máy cá nhân.
 
-Người chủ tự chạy lệnh này trực tiếp trong ứng dụng Terminal.
-AI agent bị cấm chạy lệnh này.
+python3 tools/inbox-reader/save_token.py --cua-so
+    AI chạy lệnh này khi chủ nhờ. Máy Mac mở một cửa sổ nhỏ, chủ tự dán chìa vào đó, chữ được che.
+    Chìa đi thẳng từ cửa sổ vào tệp cấu hình. Lệnh chỉ in kết quả, không in chìa, nên AI không thấy chìa.
+Không có --cua-so thì chỉ người ngồi trước máy tự gõ được; đổ chìa qua ống lệnh thì bị từ chối.
 """
 
 import sys
@@ -12,7 +14,88 @@ import secrets
 import warnings
 import errno
 import stat
+import subprocess
 import time
+
+WINDOW_FLAG = "--cua-so"
+OSASCRIPT = "/usr/bin/osascript"
+WINDOW_SECONDS = 100  # an AI stops a command after two minutes by default, so all windows together stay below that
+WINDOW_TRIES = 3
+WINDOW_NOTE = (
+    "Dán chìa của Trang (Page Token) vào ô dưới rồi bấm Lưu.\n"
+    "Chữ được che. AI không nhìn thấy chìa này. Không dán chìa vào ô chat."
+)
+# The text arrives as an argument, never inside the script, so nothing in it can run as code.
+WINDOW_SCRIPT = """on run argv
+	try
+		activate
+	end try
+	try
+		set theAnswer to display dialog (item 1 of argv) default answer "" with hidden answer with title "Lưu chìa của Trang" buttons {"Thôi", "Lưu"} default button "Lưu" cancel button "Thôi" with icon note giving up after ((item 2 of argv) as integer)
+	on error number -128
+		return "CANCEL"
+	end try
+	if gave up of theAnswer then return "TIMEOUT"
+	return "KEY:" & (text returned of theAnswer)
+end run
+"""
+
+
+def ask_window(text: str, seconds: int) -> tuple:
+    """Show one hidden-answer window. Returns (status, value); value is filled only when status is "key"."""
+    try:
+        done = subprocess.run(
+            [OSASCRIPT, "-e", WINDOW_SCRIPT, text, str(seconds)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=seconds + 10,
+        )
+    except subprocess.TimeoutExpired:
+        return "timeout", ""
+    except OSError:
+        return "error", ""
+    answer = done.stdout.decode("utf-8", "replace").rstrip("\r\n")
+    if done.returncode != 0:
+        return "error", ""
+    if answer.startswith("KEY:"):
+        return "key", answer[4:]
+    return {"CANCEL": "cancel", "TIMEOUT": "timeout"}.get(answer, "error"), ""
+
+
+def key_from_window() -> tuple:
+    """Ask for the key in a window, up to three times. Returns (key, reason); one of the two is empty."""
+    if sys.platform != "darwin" or not os.path.exists(OSASCRIPT):
+        return "", "Cửa sổ nhập chìa chỉ có trên máy Mac. Chưa lưu gì."
+    end = time.monotonic() + WINDOW_SECONDS
+    problem = ""
+    for _ in range(WINDOW_TRIES):
+        left = int(end - time.monotonic())
+        if left < 5:
+            break
+        status, value = ask_window((problem + "\n\n" if problem else "") + WINDOW_NOTE, left)
+        if status == "cancel":
+            return "", "Chủ đã bấm Thôi. Chưa lưu gì."
+        if status == "timeout":
+            break
+        if status != "key":
+            return "", "Không mở được cửa sổ nhập chìa. Chưa lưu gì."
+        value = value.strip()
+        problem = token_shape_problem(value)
+        if not problem:
+            return value, ""
+    else:
+        return "", f"Ba lần dán đều chưa đúng. Lần cuối: {problem} Chưa lưu gì."
+    return "", "Hết giờ chờ. Chưa lưu gì. Chép sẵn chìa rồi chạy lại lệnh này để mở cửa sổ mới."
+
+
+def clear_clipboard_if(key: str) -> bool:
+    """Empty the clipboard only when it still holds this key; anything else the owner copied stays."""
+    try:
+        held = subprocess.run(["/usr/bin/pbpaste"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5).stdout
+        if held.strip() != key.encode("utf-8"):
+            return False
+        return subprocess.run(["/usr/bin/pbcopy"], input=b"", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
 
 def token_shape_problem(s: str) -> str:
     """Kiểm tra hình dạng chuỗi token, trả về câu lỗi nếu chắc chắn sai, rỗng nếu nhận."""
@@ -77,28 +160,35 @@ def check_existing_salt(salt_file: str) -> tuple:
         except OSError:
             pass
 
-def main():
-    # Cấm chạy tự động qua ống dẫn hoặc chuyển hướng
-    if not sys.stdin.isatty():
-        print("Chạy lệnh này trong ứng dụng Terminal và tự gõ chìa; không đổ chìa qua ống lệnh, không nhờ AI chạy.")
+def main(argv=None):
+    window = (sys.argv[1:] if argv is None else list(argv)) == [WINDOW_FLAG]
+    # Without the window, only a person at the keyboard may type the key: refuse pipes and redirects
+    if not window and not sys.stdin.isatty():
+        print("Lệnh này chờ người chủ tự gõ chìa, không nhận chìa qua ống lệnh. Nhờ AI thì chạy: python3 tools/inbox-reader/save_token.py --cua-so")
         sys.exit(1)
 
     print("=== LƯU PAGE TOKEN CHO HỆ THỐNG ĐỌC HỘP THƯ ===")
     print("Lưu ý: Chìa sẽ được lưu vào ~/.config/opc-business-harness/meta-page-token với quyền 600.")
     print("Khoá không bao giờ được commit vào git hay hiển thị trong nhật ký.\n")
 
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('error', getpass.GetPassWarning)
-            user_key = getpass.getpass("Dán Page Token (chữ gõ sẽ được ẩn): ").strip()
-    except Exception as e:
-        print("Lỗi khi nhập chìa:", type(e).__name__)
-        sys.exit(1)
+    if window:
+        user_key, reason = key_from_window()
+        if not user_key:
+            print(reason)
+            sys.exit(1)
+    else:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('error', getpass.GetPassWarning)
+                user_key = getpass.getpass("Dán Page Token (chữ gõ sẽ được ẩn): ").strip()
+        except Exception as e:
+            print("Lỗi khi nhập chìa:", type(e).__name__)
+            sys.exit(1)
 
-    prob = token_shape_problem(user_key)
-    if prob:
-        print(prob)
-        sys.exit(1)
+        prob = token_shape_problem(user_key)
+        if prob:
+            print(prob)
+            sys.exit(1)
 
     # Thư mục lưu trữ an toàn ~/.config/opc-business-harness
     config_dir = os.path.expanduser("~/.config/opc-business-harness")
@@ -205,8 +295,10 @@ def main():
     else:
         print("✅ Đã lưu Page Token và muối băm thành công.")
     print("Thư mục lưu trữ:", config_dir)
-    print("Bây giờ anh chị có thể chạy bộ đọc tin nhắn bằng:")
-    print("  python3 tools/inbox-reader/fetch_page_messages.py --du-an THU-SU-THAT")
+    if window and clear_clipboard_if(user_key):
+        print("Đã xoá chìa khỏi bộ nhớ tạm (clipboard).")
+    print("Bước tiếp, đọc tin về dự án của chủ:")
+    print("  python3 tools/inbox-reader/fetch_page_messages.py --du-an <tên dự án>")
 
 if __name__ == "__main__":
     main()

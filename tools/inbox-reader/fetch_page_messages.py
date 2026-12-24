@@ -116,10 +116,10 @@ def format_graph_error(code: int, subcode: int, step: str = "", status_code: int
             return "Đây là chìa Người dùng, chưa phải chìa Trang. Trong Graph API Explorer, ở ô User or Page chọn đúng Trang rồi lấy lại chìa."
         if code == 190:
             if subcode in (463, 467):
-                return f"Lỗi {code}/{subcode}: Chìa đã hết hạn hoặc không hợp lệ. Vui lòng lấy lại token và chạy save_token.py."
+                return f"Lỗi {code}/{subcode}: Chìa đã hết hạn hoặc không hợp lệ. Lấy chìa mới ở Graph API Explorer rồi lưu lại bằng save_token.py --cua-so."
             elif subcode == 460:
-                return f"Lỗi {code}/{subcode}: Mật khẩu tài khoản đã đổi. Vui lòng lấy token mới và chạy save_token.py."
-            return f"Lỗi {code}: Phiên làm việc của chìa đã hết. Vui lòng chạy lại save_token.py."
+                return f"Lỗi {code}/{subcode}: Mật khẩu tài khoản đã đổi. Lấy chìa mới ở Graph API Explorer rồi lưu lại bằng save_token.py --cua-so."
+            return f"Lỗi {code}: Phiên làm việc của chìa đã hết. Lấy chìa mới ở Graph API Explorer rồi lưu lại bằng save_token.py --cua-so."
         elif subcode == 492:
             return f"Lỗi {code}/{subcode}: Tài khoản không có vai trò trên Trang để đọc tin nhắn."
         elif code == 10 or (200 <= code <= 299):
@@ -130,10 +130,10 @@ def format_graph_error(code: int, subcode: int, step: str = "", status_code: int
 
     if code == 190:
         if subcode in (463, 467):
-            return f"Lỗi {code}/{subcode}: Chìa đã hết hạn hoặc không hợp lệ. Vui lòng lấy lại token và chạy save_token.py."
+            return f"Lỗi {code}/{subcode}: Chìa đã hết hạn hoặc không hợp lệ. Lấy chìa mới ở Graph API Explorer rồi lưu lại bằng save_token.py --cua-so."
         elif subcode == 460:
-            return f"Lỗi {code}/{subcode}: Mật khẩu tài khoản đã đổi. Vui lòng lấy token mới và chạy save_token.py."
-        return f"Lỗi {code}: Phiên làm việc của chìa đã hết. Vui lòng chạy lại save_token.py."
+            return f"Lỗi {code}/{subcode}: Mật khẩu tài khoản đã đổi. Lấy chìa mới ở Graph API Explorer rồi lưu lại bằng save_token.py --cua-so."
+        return f"Lỗi {code}: Phiên làm việc của chìa đã hết. Lấy chìa mới ở Graph API Explorer rồi lưu lại bằng save_token.py --cua-so."
     elif subcode == 492:
         return f"Lỗi {code}/{subcode}: Tài khoản không có vai trò trên Trang để đọc tin nhắn."
     elif code == 10 or (200 <= code <= 299):
@@ -406,7 +406,7 @@ def load_salt(salt_file: str, out=sys.stdout) -> bytes:
                 pass
 
     if len(data) < 16:
-        say("Tệp muối hỏng (quá ngắn). Đổi tên tệp hash-salt cũ rồi chạy lại save_token.py.", out=out)
+        say("Tệp muối hỏng (quá ngắn). Đổi tên tệp hash-salt cũ rồi lưu lại chìa bằng save_token.py --cua-so.", out=out)
         sys.exit(1)
     return data
 
@@ -1480,7 +1480,7 @@ def run_self_test(break_given_name: bool = False) -> int:
         elif "HOME" in os.environ:
             del os.environ["HOME"]
 
-    term_refusal_msg = "Chạy lệnh này trong ứng dụng Terminal và tự gõ chìa; không đổ chìa qua ống lệnh, không nhờ AI chạy."
+    term_refusal_msg = "Lệnh này chờ người chủ tự gõ chìa, không nhận chìa qua ống lệnh."
     st_refusal_ok = (save_token_exit == 1 and term_refusal_msg in save_token_out.getvalue())
     st_no_file_ok = not os.path.exists(fake_home)
 
@@ -4191,6 +4191,83 @@ def run_self_test(break_given_name: bool = False) -> int:
     )
     if leak_detected:
         print("FAIL token-leaked-in-new-buffers")
+        all_passed = False
+
+    # 48. save-token-window: the owner pastes the key into a hidden-answer window; no window is opened by this test
+    win_root = os.path.join(test_logs_dir, "st-window")
+    win_key = "EAA" + secrets.token_hex(24)
+    orig_ask, orig_clear, orig_platform = save_token_mod.ask_window, save_token_mod.clear_clipboard_if, sys.platform
+    win_buffers = []
+
+    def run_window(name, answers, platform="darwin", args=None):
+        """Run the saver with prepared window answers. Returns (exit code, printed text, texts shown in the windows, saved key)."""
+        home, shown, queue, code, buf = os.path.join(win_root, name), [], list(answers), 0, io.StringIO()
+        os.makedirs(home, exist_ok=True)
+
+        def fake_ask(text, seconds):
+            shown.append(text)
+            return queue.pop(0)
+
+        old_home, old_stdin = os.environ.get("HOME"), sys.stdin
+        try:
+            sys.stdin = io.StringIO("")  # not a terminal, as when an AI runs the command
+            os.environ["HOME"] = home
+            save_token_mod.ask_window = fake_ask
+            save_token_mod.clear_clipboard_if = lambda key: key == win_key
+            sys.platform = platform
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                save_token_mod.main(["--cua-so"] if args is None else args)
+        except SystemExit as se:
+            code = se.code
+        finally:
+            sys.stdin, sys.platform = old_stdin, orig_platform
+            save_token_mod.ask_window, save_token_mod.clear_clipboard_if = orig_ask, orig_clear
+            if old_home is not None:
+                os.environ["HOME"] = old_home
+            elif "HOME" in os.environ:
+                del os.environ["HOME"]
+        win_buffers.append(buf)
+        saved = os.path.join(home, ".config", "opc-business-harness", "meta-page-token")
+        kept = ""
+        if os.path.exists(saved):
+            with open(saved, "r", encoding="utf-8") as kf:
+                kept = kf.read()
+            if os.stat(saved).st_mode & 0o777 != 0o600:
+                kept = "wrong mode"
+        return code, buf.getvalue(), shown, kept
+
+    w_good = run_window("good", [("key", win_key)])
+    w_second = run_window("second", [("key", "quá ngắn"), ("key", " " + win_key + "\n")])
+    w_three = run_window("three", [("key", ""), ("key", "abc"), ("key", "https://example.com/" + "a" * 40), ("key", win_key)])
+    w_cancel = run_window("cancel", [("cancel", "")])
+    w_late = run_window("late", [("timeout", "")])
+    w_broken = run_window("broken", [("error", "")])
+    w_other = run_window("other", [("key", win_key)], platform="linux")
+    w_typo = run_window("typo", [("key", win_key)], args=["--cua-so", "them"])
+
+    script_ok = True
+    if orig_platform == "darwin" and os.path.exists("/usr/bin/osacompile"):
+        import subprocess
+        script_ok = subprocess.run(
+            ["/usr/bin/osacompile", "-o", os.path.join(win_root, "window.scpt"), "-e", save_token_mod.WINDOW_SCRIPT],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0
+    window_ok = (
+        w_good[0] == 0 and w_good[3] == win_key and len(w_good[2]) == 1 and "Đã xoá chìa khỏi bộ nhớ tạm" in w_good[1]
+        and w_second[0] == 0 and w_second[3] == win_key and len(w_second[2]) == 2 and "Chuỗi vừa dán" in w_second[2][1]
+        and w_three[0] == 1 and w_three[3] == "" and len(w_three[2]) == 3 and "Ba lần dán" in w_three[1]
+        and w_cancel[0] == 1 and w_cancel[3] == "" and "Thôi" in w_cancel[1]
+        and w_late[0] == 1 and w_late[3] == "" and "Hết giờ chờ" in w_late[1]
+        and w_broken[0] == 1 and w_broken[3] == "" and "Không mở được cửa sổ" in w_broken[1]
+        and w_other[0] == 1 and w_other[2] == [] and "chỉ có trên máy Mac" in w_other[1]
+        and w_typo[0] == 1 and w_typo[2] == [] and w_typo[3] == ""
+        and script_ok
+    )
+    window_quiet = not any(win_key in b.getvalue() for b in win_buffers) and not any(win_key in s for w in (w_good, w_second, w_three) for s in w[2])
+    if window_ok and window_quiet:
+        print("OK save-token-window")
+    else:
+        print("FAIL save-token-window")
         all_passed = False
 
     shutil.rmtree(test_logs_dir, ignore_errors=True)

@@ -7,11 +7,11 @@
       "Edit(CAC-DU-AN/**/DAU-VAO/**)",
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(~/.config/opc-business-harness/**)",
-      "Bash(python3 tools/inbox-reader/save_token.py *)",
-      "Bash(/usr/bin/python3 tools/inbox-reader/save_token.py *)"
+      "Read(~/.config/opc-business-harness/**)"
     ],
     "ask": [
+      "Bash(python3 tools/inbox-reader/save_token.py *)",
+      "Bash(/usr/bin/python3 tools/inbox-reader/save_token.py *)",
       "Bash(python3 tools/inbox-reader/fetch_page_messages.py *)",
       "Bash(/usr/bin/python3 tools/inbox-reader/fetch_page_messages.py *)",
       "Bash(*--dong-y*)"
