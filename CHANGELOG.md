@@ -8,7 +8,7 @@ Tất cả các thay đổi đáng chú ý của bộ khung `opc-business-harnes
 
 **Anh chị được gì:**
 - **Lưu chìa Trang Facebook bằng một cửa sổ nhỏ.** Nhờ AI mở cửa sổ, dán chìa vào đó, bấm Lưu. Mọi việc với bộ đọc hộp thư nay cũng làm ngay trong app Claude.
-- **AI không thấy chìa.** Chìa đi thẳng từ cửa sổ vào tệp riêng trên máy anh chị. Lưu xong, lệnh xoá chìa khỏi bộ nhớ tạm.
+- **AI không thấy chìa.** Chìa đi thẳng từ cửa sổ vào tệp riêng trên máy anh chị. Lưu xong, lệnh xoá chìa khỏi bộ nhớ tạm. Không xoá được thì lệnh báo để anh chị tự thay.
 - **Có câu để dán khi muốn đọc tin của Trang** (`README.md` mục 4).
 - **Tệp nộp bài đúng tên bạn, ảnh nộp đúng chỗ.** AI hỏi tên gọi tắt trước khi ghi tệp, và chỉ cách chụp đúng đoạn có câu chê với bản đã sửa.
 

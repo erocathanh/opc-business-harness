@@ -4197,30 +4197,36 @@ def run_self_test(break_given_name: bool = False) -> int:
     win_root = os.path.join(test_logs_dir, "st-window")
     win_key = "EAA" + secrets.token_hex(24)
     orig_ask, orig_clear, orig_platform = save_token_mod.ask_window, save_token_mod.clear_clipboard_if, sys.platform
-    win_buffers = []
+    win_buffers, budget = [], []
 
-    def run_window(name, answers, platform="darwin", args=None):
+    def run_window(name, answers, platform="darwin", args=None, clip="cleared", disk_full=False):
         """Run the saver with prepared window answers. Returns (exit code, printed text, texts shown in the windows, saved key)."""
         home, shown, queue, code, buf = os.path.join(win_root, name), [], list(answers), 0, io.StringIO()
         os.makedirs(home, exist_ok=True)
 
         def fake_ask(text, seconds):
             shown.append(text)
+            budget.append(seconds)
             return queue.pop(0)
 
-        old_home, old_stdin = os.environ.get("HOME"), sys.stdin
+        def no_room(*_a, **_k):
+            raise OSError(28, "No space left on device")
+
+        old_home, old_stdin, old_replace = os.environ.get("HOME"), sys.stdin, os.replace
         try:
             sys.stdin = io.StringIO("")  # not a terminal, as when an AI runs the command
             os.environ["HOME"] = home
             save_token_mod.ask_window = fake_ask
-            save_token_mod.clear_clipboard_if = lambda key: key == win_key
+            save_token_mod.clear_clipboard_if = lambda key: clip if key in (win_key, win_key[::-1]) else "other"
+            if disk_full:
+                os.replace = no_room
             sys.platform = platform
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
                 save_token_mod.main(["--cua-so"] if args is None else args)
         except SystemExit as se:
             code = se.code
         finally:
-            sys.stdin, sys.platform = old_stdin, orig_platform
+            sys.stdin, sys.platform, os.replace = old_stdin, orig_platform, old_replace
             save_token_mod.ask_window, save_token_mod.clear_clipboard_if = orig_ask, orig_clear
             if old_home is not None:
                 os.environ["HOME"] = old_home
@@ -4244,10 +4250,60 @@ def run_self_test(break_given_name: bool = False) -> int:
     w_broken = run_window("broken", [("error", "")])
     w_other = run_window("other", [("key", win_key)], platform="linux")
     w_typo = run_window("typo", [("key", win_key)], args=["--cua-so", "them"])
+    w_again = run_window("good", [("key", win_key)])  # a key is already saved there: the window must say it will be replaced
+    w_clip = run_window("clip", [("key", win_key)], clip="failed")
+    w_full = run_window("good", [("key", win_key[::-1])], disk_full=True)  # the older key must survive a full disk
+    os.makedirs(os.path.join(win_root, "link", ".config"))
+    os.makedirs(os.path.join(win_root, "elsewhere"))
+    os.symlink(os.path.join(win_root, "elsewhere"), os.path.join(win_root, "link", ".config", "opc-business-harness"))
+    w_link = run_window("link", [("key", win_key)])
+    os.makedirs(os.path.join(win_root, "salt", ".config", "opc-business-harness"))
+    with open(os.path.join(win_root, "salt", ".config", "opc-business-harness", "hash-salt"), "wb") as sf:
+        sf.write(b"S" * 16)  # a broken salt: nothing is saved, the clipboard is still cleaned
+    w_salt = run_window("salt", [("key", win_key)])
+
+    # The two helpers themselves, with a stand-in for the system commands: no window opens, the clipboard is not touched
+    import subprocess
+    import types
+    orig_sub, helper_calls = save_token_mod.subprocess, []
+
+    def with_command(answers, action):
+        """Run action() while every system command gets the next prepared answer: (output, exit code) or an exception."""
+        queue = list(answers)
+
+        def fake_run(cmd, **kw):
+            helper_calls.append((list(cmd), kw.get("input")))
+            answer = queue.pop(0) if queue else (b"", 1)  # one command too many: the count below reports it
+            if isinstance(answer, Exception):
+                raise answer
+            return types.SimpleNamespace(stdout=answer[0], returncode=answer[1])
+
+        save_token_mod.subprocess = types.SimpleNamespace(
+            run=fake_run, DEVNULL=subprocess.DEVNULL, PIPE=subprocess.PIPE,
+            TimeoutExpired=subprocess.TimeoutExpired, SubprocessError=subprocess.SubprocessError)
+        try:
+            return action()
+        finally:
+            save_token_mod.subprocess = orig_sub
+
+    note = 'Chữ "thử" $HOME'
+    ask_ok = [with_command([a], lambda: save_token_mod.ask_window(note, 9)) for a in (
+        (("KEY:" + win_key + "\n").encode(), 0), (b"CANCEL\n", 0), (b"TIMEOUT\n", 0), (b"", 1), (b"khac\n", 0),
+        subprocess.TimeoutExpired("osascript", 19), OSError("no such file"))] == [
+        ("key", win_key), ("cancel", ""), ("timeout", ""), ("error", ""), ("error", ""), ("timeout", ""), ("error", "")]
+    ask_ok = ask_ok and all(c == [save_token_mod.OSASCRIPT, "-e", save_token_mod.WINDOW_SCRIPT, note, "9"] for c, _ in helper_calls)
+    ask_ok = ask_ok and "with hidden answer" in save_token_mod.WINDOW_SCRIPT
+    helper_calls.clear()
+    held = ((win_key + "\n").encode(), 0)
+    clip_ok = [with_command(a, lambda: save_token_mod.clear_clipboard_if(win_key)) for a in (
+        [held, (b"", 0)], [(b"another text", 0)], [held, (b"", 1)], [(b"", 1)], [OSError("no such file")])] == [
+        "cleared", "other", "failed", "failed", "failed"]
+    clip_ok = clip_ok and [(c, sent) for c, sent in helper_calls] == [
+        (["/usr/bin/pbpaste"], None), (["/usr/bin/pbcopy"], b""), (["/usr/bin/pbpaste"], None),
+        (["/usr/bin/pbpaste"], None), (["/usr/bin/pbcopy"], b""), (["/usr/bin/pbpaste"], None), (["/usr/bin/pbpaste"], None)]
 
     script_ok = True
     if orig_platform == "darwin" and os.path.exists("/usr/bin/osacompile"):
-        import subprocess
         script_ok = subprocess.run(
             ["/usr/bin/osacompile", "-o", os.path.join(win_root, "window.scpt"), "-e", save_token_mod.WINDOW_SCRIPT],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -4260,8 +4316,15 @@ def run_self_test(break_given_name: bool = False) -> int:
         and w_late[0] == 1 and w_late[3] == "" and "Hết giờ chờ" in w_late[1]
         and w_broken[0] == 1 and w_broken[3] == "" and "Không mở được cửa sổ" in w_broken[1]
         and w_other[0] == 1 and w_other[2] == [] and "chỉ có trên máy Mac" in w_other[1]
-        and w_typo[0] == 1 and w_typo[2] == [] and w_typo[3] == ""
-        and script_ok
+        and w_typo[0] == 1 and w_typo[2] == [] and w_typo[3] == "" and "chỉ nhận đúng một lựa chọn" in w_typo[1]
+        and w_again[0] == 0 and "chìa mới thay chìa cũ" in w_again[2][0] and "chìa cũ" not in w_good[2][0]
+        and w_clip[0] == 0 and w_clip[3] == win_key and "Chưa xoá được bộ nhớ tạm" in w_clip[1]
+        and w_full[0] == 1 and w_full[3] == win_key and "Không lưu được chìa" in w_full[1] and "Traceback" not in w_full[1]
+        and not [n for n in os.listdir(os.path.join(win_root, "good", ".config", "opc-business-harness")) if ".tmp." in n]
+        and w_link[0] == 1 and w_link[2] == [] and os.listdir(os.path.join(win_root, "elsewhere")) == []
+        and "Đã xoá chìa khỏi bộ nhớ tạm" in w_full[1] and "Đã xoá chìa khỏi bộ nhớ tạm" in w_salt[1] and w_salt[0] == 1 and w_salt[3] == ""
+        and save_token_mod.WINDOW_SECONDS + 10 + 10 <= 110 and max(budget) <= save_token_mod.WINDOW_SECONDS  # an AI stops a command after two minutes
+        and script_ok and ask_ok and clip_ok
     )
     window_quiet = not any(win_key in b.getvalue() for b in win_buffers) and not any(win_key in s for w in (w_good, w_second, w_three) for s in w[2])
     if window_ok and window_quiet:

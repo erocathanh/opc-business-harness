@@ -62,7 +62,8 @@ Tin có dữ liệu riêng viết khác thường mà bộ đọc dò ra nhưng 
    - Máy hiện cửa sổ «Lưu chìa của Trang». Anh chị dán chìa vào ô rồi bấm **Lưu**. Chữ trong ô được che. AI chỉ nhận câu báo đã lưu hay chưa.
    - **Không dán chìa vào ô chat.** Chữ trong ô chat được gửi tới máy chủ AI và nằm lại trong phiên. Lỡ dán rồi thì tạo chìa mới, bỏ chìa cũ.
    - Cửa sổ chờ khoảng một phút rưỡi. Hết giờ thì nhờ AI mở lại.
-   - Lưu xong, lệnh xoá chìa khỏi bộ nhớ tạm, nếu bộ nhớ tạm vẫn đang giữ đúng chìa đó.
+   - Lưu xong, lệnh xoá chìa khỏi bộ nhớ tạm, nếu bộ nhớ tạm vẫn đang giữ đúng chìa đó. Chưa xoá được thì lệnh báo: chép một dòng chữ bất kỳ để thay nó. Máy có phần mềm lưu lịch sử chép dán thì mở phần mềm đó, xoá dòng có chìa.
+   - Máy đang lưu một chìa cũ thì cửa sổ nói rõ: bấm **Lưu** là chìa mới thay chìa cũ.
 
    Chi tiết cho AI: chạy bằng tài khoản thường, không `sudo`. Bộ lưu chìa chỉ chặn chuỗi rỗng, có khoảng trắng, có ký tự lạ, có dấu nháy, là đường dẫn, hoặc quá ngắn. Kho cấu hình cần đặt trên ổ hỗ trợ quyền POSIX (ổ trong của máy); ổ ngoài FAT/exFAT hay thư mục mạng có thể bị từ chối vì không giữ quyền 600/chủ sở hữu. Khi lưu, nếu tệp muối đã có sẵn, bộ lưu chìa kiểm tra chặt chẽ tính hợp lệ (phải là tệp thường, đúng 32 byte, thuộc người dùng hiện tại, không có nhiều tên liên kết; quyền lỏng ⇒ siết về 600 rồi dùng (có báo)) trước khi công bố chìa; nếu muối có sẵn không đạt chuẩn (lối tắt, không phải tệp thường, quá ngắn, dài hơn 32 byte, không thuộc người dùng hiện tại) sẽ từ chối lưu chìa. Khi tệp muối đang có nhiều tên liên kết (có thể một lượt lưu khác chưa dọn xong), bộ lưu chìa thử lại tối đa 3 lần cách 0.2s; nếu vẫn còn nhiều tên liên kết sẽ từ chối lưu chìa với hướng dẫn đợi một lúc rồi chạy lại, không tự ý đổi tên tệp muối. Thư mục cấu hình `opc-business-harness`, tệp chìa cũ hoặc tệp muối cũ nếu là lối tắt thì bộ lưu chìa từ chối thao tác (thư mục cha `~/.config` là lối tắt thì được chấp nhận).
 
